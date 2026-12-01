@@ -709,7 +709,10 @@ async function begin(){
     await startMic();
   }catch(e){
     $('#start').hidden = false;
-    toast('Mikrofon izni verilmedi. Telefon ayarlarından Bip için mikrofona izin ver.', 9000);
+    const n = (e && e.name) || 'Hata';
+    if(n==='NotAllowedError' || n==='SecurityError') toast('Mikrofona erişim engellendi (' + n + '). Telefon ayarlarında Bip için mikrofon iznini kontrol et.', 10000);
+    else if(n==='NotFoundError') toast('Telefonda mikrofon bulunamadı.', 8000);
+    else toast('Mikrofon açılamadı (' + n + (e && e.message ? ': ' + e.message.slice(0,80) : '') + ').', 10000);
     return;
   }
   S.started = true;

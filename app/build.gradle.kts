@@ -11,8 +11,8 @@ android {
         applicationId = "com.bip.robot"
         minSdk = 26
         targetSdk = 34
-        versionCode = 2
-        versionName = "2.0"
+        versionCode = 3
+        versionName = "2.1"
     }
 
     // Sabit imza: her derlemede aynı anahtar kullanılır, böylece yeni APK eskisinin üstüne güncellenir.
