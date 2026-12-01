@@ -4,137 +4,162 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#d6f0e3">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
 <title>Bip</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&display=swap" rel="stylesheet">
 <style>
 :root{
-  --ink:#1d2b2f; --mint:#d6f0e3; --paper:#fffdf6; --orange:#ff7a3d; --orange-d:#e0592a;
-  --screen:#1b2b34; --glow:#ffe27a; --pink:#ff9fb0; --veil:rgba(12,22,26,.72);
-  --display:'Fredoka','Trebuchet MS',system-ui,sans-serif;
-  --body:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --ink:#1d2b2f; --mint:#d6f0e3; --paper:#fffdf6; --orange:#ff7a3d; --orange-d:#e0592a; --glow:#ffe27a; --veil:rgba(12,22,26,.72);
+  --display:'Trebuchet MS',system-ui,sans-serif; --body:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --lvl:0;
 }
 *{box-sizing:border-box;margin:0}
 [hidden]{display:none!important}
-html,body{height:100%;background:var(--ink);color:var(--ink);font-family:var(--body);-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+html,body{height:100%;background:var(--ink);color:var(--ink);font-family:var(--body);-webkit-tap-highlight-color:transparent;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
 button,input{font:inherit;color:inherit}
 .app{height:100dvh;display:flex;flex-direction:column}
 
-/* Üst yarı: Bip ve konuşma balonu */
-.stage{flex:1 1 50%;min-height:0;background:var(--mint);display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:14px;
-  padding:calc(env(safe-area-inset-top,0px) + 10px) max(12px,env(safe-area-inset-right,0px)) 10px max(12px,env(safe-area-inset-left,0px))}
-.robot{width:clamp(100px,30vw,150px);height:auto;max-height:calc(50dvh - 24px);overflow:visible}
-.bubble{position:relative;background:var(--paper);border:3px solid var(--ink);border-radius:20px;padding:12px 14px;
-  max-height:100%;overflow-y:auto;min-height:66px;display:flex;flex-direction:column;gap:6px}
-.bubble::after{content:"";position:absolute;left:-10px;top:26px;width:15px;height:15px;background:var(--paper);
-  border-left:3px solid var(--ink);border-bottom:3px solid var(--ink);transform:rotate(45deg)}
-#you{font-size:13px;line-height:1.3;opacity:.62}
-#says{font-size:clamp(15px,4.3vw,19px);line-height:1.42;overflow-wrap:anywhere}
-.bubble.status #says{opacity:.65;font-style:italic}
-.bubble.error{background:#fff0e8;border-color:var(--orange-d)}
-.bubble.error::after{background:#fff0e8;border-color:var(--orange-d)}
+.stage{flex:1 1 50%;min-height:0;position:relative;background:radial-gradient(120% 90% at 50% 30%,#eafaf1 0%,var(--mint) 55%,#b9e3cf 100%);
+  display:grid;place-items:center;padding:calc(env(safe-area-inset-top,0px) + 6px) 12px 4px;overflow:hidden}
+#bot{height:100%;width:auto;max-width:100%;overflow:visible;touch-action:manipulation}
 
-/* Robot hareketleri */
-.robot .eye,.robot .mouth{transform-box:fill-box;transform-origin:center}
-.robot .eye{animation:blink 4.6s infinite}
-.robot .eyes{transition:transform .25s}
-.robot .light{transition:fill .2s}
-@keyframes blink{0%,91%,100%{transform:scaleY(1)}95%{transform:scaleY(.08)}}
-@keyframes yap{from{transform:scale(.9,1)}to{transform:scale(.8,2.7)}}
-@keyframes bob{from{transform:translateY(0)}to{transform:translateY(-4px)}}
-@keyframes pulse{from{opacity:1}to{opacity:.25}}
-.robot.talking .mouth{animation:yap .26s ease-in-out infinite alternate}
-.robot.talking .body{animation:bob .5s ease-in-out infinite alternate}
-.robot.thinking .eyes{transform:translate(0,-6px)}
-.robot.thinking .light{animation:pulse .45s infinite alternate}
-.robot.listening .ear{fill:var(--glow)}
-.robot.listening .light{animation:pulse .9s infinite alternate}
-@media (prefers-reduced-motion:reduce){.robot .eye,.robot.talking .body,.robot.thinking .light,.robot.listening .light{animation:none}}
-
-/* Alt yarı: kamera */
 .cam{position:relative;flex:1 1 50%;min-height:0;background:#000;overflow:hidden}
 #video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 #video.mirror{transform:scaleX(-1)}
-.flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
-.flash.go{animation:flash .35s ease-out}
-@keyframes flash{from{opacity:.75}to{opacity:0}}
 .camMsg{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:#fff;font-size:15px;line-height:1.45}
-.top{position:absolute;top:10px;right:max(10px,env(safe-area-inset-right,0px));display:flex;gap:8px}
+.top{position:absolute;top:10px;right:max(10px,env(safe-area-inset-right,0px));display:flex;gap:8px;z-index:2}
 .icon{width:42px;height:42px;border-radius:50%;border:0;background:var(--veil);color:#fff;display:grid;place-items:center;cursor:pointer}
 .icon svg{width:22px;height:22px}
-.controls{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;gap:10px;
-  padding:34px max(12px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 12px) max(12px,env(safe-area-inset-left,0px));
-  background:linear-gradient(to bottom,transparent,var(--veil) 42%)}
-.modes{display:flex;gap:6px}
-.chip{flex:1;min-width:0;border:2px solid rgba(255,255,255,.55);background:transparent;color:#fff;border-radius:999px;padding:8px 6px;
-  font-family:var(--display);font-weight:500;font-size:15px;cursor:pointer;white-space:nowrap}
-.chip.on{background:var(--orange);border-color:var(--orange);color:var(--ink)}
-.row{display:flex;gap:8px;align-items:center}
-.row.col{flex-direction:column;align-items:stretch}
-#q{flex:1;min-width:0;height:48px;border-radius:999px;border:0;padding:0 18px;background:var(--paper);font-size:16px}
-#q:focus-visible,button:focus-visible{outline:3px solid var(--glow);outline-offset:2px}
-.round{width:48px;height:48px;flex:none;border-radius:50%;border:0;background:var(--paper);display:grid;place-items:center;cursor:pointer}
-.round svg{width:24px;height:24px}
-.round.go{background:var(--orange)}
-.round.on{background:var(--glow);box-shadow:0 0 0 5px rgba(255,226,122,.4)}
-.big{height:52px;border:0;border-radius:999px;background:var(--orange);color:var(--ink);font-family:var(--display);font-weight:600;font-size:18px;cursor:pointer;padding:0 20px}
-.big.stop{background:var(--paper)}
-button:disabled{opacity:.5;cursor:default}
-.heard{min-height:20px;color:#fff;font-size:14px;line-height:1.35;text-align:center;opacity:.9;overflow-wrap:anywhere}
+.badge{position:absolute;top:14px;left:max(12px,env(safe-area-inset-left,0px));z-index:2;border:0;border-radius:999px;background:var(--orange);color:var(--ink);
+  font-family:var(--display);font-weight:700;font-size:14px;padding:8px 14px;cursor:pointer}
 
-/* Ayarlar */
+.dock{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;gap:10px;z-index:2;
+  padding:40px 16px calc(env(safe-area-inset-bottom,0px) + 14px);background:linear-gradient(to bottom,transparent,var(--veil) 55%)}
+.toast{max-width:min(92%,420px);color:#fff;background:rgba(12,22,26,.78);border-radius:14px;padding:9px 14px;font-size:14px;line-height:1.35;text-align:center;overflow-wrap:anywhere}
+.mic{position:relative;width:74px;height:74px;border-radius:50%;border:0;background:var(--paper);display:grid;place-items:center;cursor:pointer}
+.mic::before{content:"";position:absolute;inset:-6px;border-radius:50%;border:4px solid var(--glow);opacity:calc(.25 + var(--lvl)*.75);transform:scale(calc(1 + var(--lvl)*.22));transition:transform .08s,opacity .08s}
+.mic svg{width:34px;height:34px}
+.mic.muted{background:#ffd9cf}
+.mic.on{background:var(--glow)}
+.start{position:absolute;inset:0;z-index:3;display:grid;place-items:center;background:rgba(12,22,26,.45)}
+.big{height:60px;border:0;border-radius:999px;background:var(--orange);color:var(--ink);font-family:var(--display);font-weight:700;font-size:20px;cursor:pointer;padding:0 30px}
+.big.alt{background:var(--paper)}
+button:focus-visible{outline:3px solid var(--glow);outline-offset:2px}
+
 .sheet{position:fixed;inset:0;z-index:5;display:grid;place-items:end center;background:rgba(12,22,26,.6)}
 .panel{width:min(520px,100%);background:var(--paper);border-radius:22px 22px 0 0;padding:20px max(18px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 18px) max(18px,env(safe-area-inset-left,0px));
-  display:flex;flex-direction:column;gap:14px;max-height:92dvh;overflow-y:auto}
-.panel h2{font-family:var(--display);font-weight:600;font-size:22px}
-.panel label{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600}
-.panel input[type=password],.panel input[type=text]{height:46px;border-radius:12px;border:2px solid var(--ink);padding:0 12px;font-size:16px;background:#fff}
-.panel .check{flex-direction:row;align-items:center;gap:10px}
-.panel .check input{width:22px;height:22px;accent-color:var(--orange-d)}
+  display:flex;flex-direction:column;gap:14px;max-height:92dvh;overflow-y:auto;user-select:text;-webkit-user-select:text}
+.panel h2{font-family:var(--display);font-size:22px}
+.panel label{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:700}
+.panel input{height:46px;border-radius:12px;border:2px solid var(--ink);padding:0 12px;font-size:16px;background:#fff}
 .panel p{font-size:14px;line-height:1.5}
-.panel a{color:var(--orange-d);font-weight:600}
+.panel a{color:var(--orange-d);font-weight:700}
 .panel .btns{display:flex;gap:10px}
-.panel .btns button{flex:1}
+.panel .btns button{flex:1;height:50px;font-size:17px;padding:0}
+@media (prefers-reduced-motion:reduce){.mic::before{transition:none}}
 </style>
 </head>
 <body>
 <main class="app">
   <section class="stage">
-    <svg id="robot" class="robot" viewBox="0 0 200 230" aria-hidden="true">
-      <g class="body">
-        <line x1="100" y1="22" x2="100" y2="50" stroke="#1d2b2f" stroke-width="5" stroke-linecap="round"/>
-        <circle class="light" cx="100" cy="15" r="9" fill="#ffe27a" stroke="#1d2b2f" stroke-width="4"/>
-        <circle class="ear" cx="33" cy="98" r="13" fill="#e0592a" stroke="#1d2b2f" stroke-width="4"/>
-        <circle class="ear" cx="167" cy="98" r="13" fill="#e0592a" stroke="#1d2b2f" stroke-width="4"/>
-        <rect x="42" y="48" width="116" height="104" rx="30" fill="#ff7a3d" stroke="#1d2b2f" stroke-width="5"/>
-        <rect x="56" y="64" width="88" height="66" rx="20" fill="#1b2b34"/>
-        <g class="eyes">
-          <rect class="eye" x="72" y="80" width="19" height="26" rx="9" fill="#ffe27a"/>
-          <rect class="eye" x="109" y="80" width="19" height="26" rx="9" fill="#ffe27a"/>
+    <svg id="bot" viewBox="0 0 300 300" aria-label="Bip robot">
+      <defs>
+        <linearGradient id="gOrange" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#ffa064"/><stop offset=".55" stop-color="#ff7a3d"/><stop offset="1" stop-color="#d9531f"/>
+        </linearGradient>
+        <linearGradient id="gMetal" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="#8fa3ab"/><stop offset=".45" stop-color="#e6eef1"/><stop offset="1" stop-color="#7d9199"/>
+        </linearGradient>
+        <linearGradient id="gFace" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#fffaf0"/><stop offset="1" stop-color="#f3dfbd"/>
+        </linearGradient>
+        <radialGradient id="gSclera" cx=".4" cy=".35" r=".8">
+          <stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e6eaf0"/>
+        </radialGradient>
+        <radialGradient id="gBulb" cx=".4" cy=".35" r=".7">
+          <stop offset="0" stop-color="#fffbd0"/><stop offset="1" stop-color="#ffc83d"/>
+        </radialGradient>
+        <radialGradient id="gEar" cx=".5" cy=".5" r=".5">
+          <stop offset="0" stop-color="#ffe27a" stop-opacity="1"/><stop offset="1" stop-color="#ffe27a" stop-opacity="0"/>
+        </radialGradient>
+        <clipPath id="clipEyeL"><circle cx="106" cy="114" r="27"/></clipPath>
+        <clipPath id="clipEyeR"><circle cx="196" cy="112" r="31"/></clipPath>
+        <clipPath id="mouthClip"><path id="mouthClipPath" d=""/></clipPath>
+      </defs>
+
+      <ellipse cx="150" cy="291" rx="92" ry="8" fill="#000" opacity=".16"/>
+
+      <g id="torso">
+        <rect x="114" y="276" width="28" height="16" rx="8" fill="#41555c" stroke="#1d2b2f" stroke-width="4"/>
+        <rect x="158" y="276" width="28" height="16" rx="8" fill="#41555c" stroke="#1d2b2f" stroke-width="4"/>
+        <g id="armL"><rect x="-11" y="0" width="22" height="48" rx="11" fill="url(#gMetal)" stroke="#1d2b2f" stroke-width="4"/><circle cx="0" cy="52" r="13" fill="url(#gOrange)" stroke="#1d2b2f" stroke-width="4"/></g>
+        <g id="armR"><rect x="-11" y="0" width="22" height="48" rx="11" fill="url(#gMetal)" stroke="#1d2b2f" stroke-width="4"/><circle cx="0" cy="52" r="13" fill="url(#gOrange)" stroke="#1d2b2f" stroke-width="4"/></g>
+        <rect x="96" y="222" width="108" height="62" rx="26" fill="url(#gOrange)" stroke="#1d2b2f" stroke-width="5"/>
+        <path d="M108 232c10-6 28-8 42-8" stroke="#fff" stroke-opacity=".5" stroke-width="5" stroke-linecap="round" fill="none"/>
+        <rect x="116" y="238" width="68" height="34" rx="13" fill="url(#gFace)" stroke="#1d2b2f" stroke-width="4"/>
+        <circle id="heart" cx="150" cy="255" r="9" fill="url(#gBulb)" stroke="#1d2b2f" stroke-width="3.5"/>
+        <circle cx="124" cy="246" r="2.6" fill="#1d2b2f"/><circle cx="176" cy="246" r="2.6" fill="#1d2b2f"/>
+        <circle cx="124" cy="264" r="2.6" fill="#1d2b2f"/><circle cx="176" cy="264" r="2.6" fill="#1d2b2f"/>
+      </g>
+
+      <rect x="132" y="200" width="36" height="26" rx="6" fill="url(#gMetal)" stroke="#1d2b2f" stroke-width="4"/>
+      <path d="M134 208h32M134 215h32" stroke="#1d2b2f" stroke-opacity=".35" stroke-width="3"/>
+
+      <g id="head">
+        <g id="antenna">
+          <path d="M150 42l-7-6 14-6-14-6 14-6-7-6" stroke="#1d2b2f" stroke-width="4.5" fill="none" stroke-linecap="round" stroke-linejoin="round" transform="translate(0,2)"/>
+          <circle id="bulb" cx="150" cy="4" r="10" fill="url(#gBulb)" stroke="#1d2b2f" stroke-width="4"/>
         </g>
-        <rect class="mouth" x="86" y="113" width="28" height="7" rx="3.5" fill="#ffe27a"/>
-        <circle cx="68" cy="117" r="5" fill="#ff9fb0" opacity=".75"/>
-        <circle cx="132" cy="117" r="5" fill="#ff9fb0" opacity=".75"/>
-        <rect x="76" y="152" width="48" height="14" rx="4" fill="#1d2b2f"/>
-        <rect x="28" y="172" width="20" height="38" rx="10" fill="#e0592a" stroke="#1d2b2f" stroke-width="4"/>
-        <rect x="152" y="172" width="20" height="38" rx="10" fill="#e0592a" stroke="#1d2b2f" stroke-width="4"/>
-        <rect x="52" y="164" width="96" height="58" rx="22" fill="#ff7a3d" stroke="#1d2b2f" stroke-width="5"/>
-        <circle cx="100" cy="193" r="11" fill="#ffe27a" stroke="#1d2b2f" stroke-width="4"/>
+
+        <rect x="26" y="104" width="26" height="54" rx="12" fill="url(#gMetal)" stroke="#1d2b2f" stroke-width="4.5"/>
+        <rect x="248" y="104" width="26" height="54" rx="12" fill="url(#gMetal)" stroke="#1d2b2f" stroke-width="4.5"/>
+        <circle id="earGlowL" cx="38" cy="131" r="26" fill="url(#gEar)" opacity="0"/>
+        <circle id="earGlowR" cx="262" cy="131" r="26" fill="url(#gEar)" opacity="0"/>
+
+        <rect x="44" y="38" width="212" height="172" rx="62" fill="url(#gOrange)" stroke="#1d2b2f" stroke-width="5.5"/>
+        <path d="M70 66c14-16 40-22 64-22" stroke="#fff" stroke-opacity=".55" stroke-width="7" stroke-linecap="round" fill="none"/>
+        <circle cx="62" cy="190" r="3.4" fill="#1d2b2f" opacity=".7"/><circle cx="238" cy="190" r="3.4" fill="#1d2b2f" opacity=".7"/>
+
+        <rect x="62" y="60" width="176" height="132" rx="48" fill="url(#gFace)" stroke="#1d2b2f" stroke-width="4.5"/>
+
+        <circle cx="106" cy="114" r="27" fill="url(#gSclera)" stroke="#1d2b2f" stroke-width="4.5"/>
+        <circle cx="196" cy="112" r="31" fill="url(#gSclera)" stroke="#1d2b2f" stroke-width="4.5"/>
+        <g clip-path="url(#clipEyeL)">
+          <g id="pupL"><circle cx="106" cy="114" r="13" fill="#1d2b2f"/><circle cx="101" cy="108" r="4.6" fill="#fff"/><circle cx="111" cy="120" r="2.2" fill="#fff" opacity=".8"/></g>
+          <g id="lidL"><rect x="76" y="84" width="60" height="62" fill="#f8e9cc"/><line x1="76" y1="146" x2="136" y2="146" stroke="#1d2b2f" stroke-width="4.5"/></g>
+        </g>
+        <g clip-path="url(#clipEyeR)">
+          <g id="pupR"><circle cx="196" cy="112" r="15" fill="#1d2b2f"/><circle cx="190" cy="105" r="5.4" fill="#fff"/><circle cx="202" cy="119" r="2.6" fill="#fff" opacity=".8"/></g>
+          <g id="lidR"><rect x="162" y="78" width="68" height="70" fill="#f8e9cc"/><line x1="162" y1="148" x2="230" y2="148" stroke="#1d2b2f" stroke-width="4.5"/></g>
+        </g>
+
+        <line id="browL" x1="-24" y1="0" x2="24" y2="0" stroke="#1d2b2f" stroke-width="8.5" stroke-linecap="round"/>
+        <line id="browR" x1="-27" y1="0" x2="27" y2="0" stroke="#1d2b2f" stroke-width="9.5" stroke-linecap="round"/>
+
+        <circle cx="150" cy="140" r="8" fill="url(#gOrange)" stroke="#1d2b2f" stroke-width="3.5"/>
+        <circle cx="147" cy="137" r="2.4" fill="#fff" opacity=".85"/>
+        <circle cx="82" cy="154" r="11" fill="#ff9fb0" opacity=".55"/><circle cx="218" cy="154" r="11" fill="#ff9fb0" opacity=".55"/>
+
+        <path id="mouthPath" d="" fill="#4a1420"/>
+        <g clip-path="url(#mouthClip)">
+          <rect id="teeth" x="120" y="160" width="60" height="9" fill="#fff"/>
+          <line id="toothGap" x1="150" y1="160" x2="150" y2="172" stroke="#c9ccd6" stroke-width="1.6"/>
+          <ellipse id="tongue" cx="150" cy="180" rx="12" ry="6" fill="#ff7f93"/>
+        </g>
+        <path id="mouthLine" d="" fill="none" stroke="#1d2b2f" stroke-width="4.5" stroke-linejoin="round"/>
+
+        <g id="phones" hidden>
+          <path d="M34 128C30 -6 270 -6 266 128" fill="none" stroke="#1d2b2f" stroke-width="12" stroke-linecap="round"/>
+          <path d="M34 128C30 -2 270 -2 266 128" fill="none" stroke="#5f7882" stroke-width="6" stroke-linecap="round"/>
+          <rect x="22" y="108" width="24" height="52" rx="11" fill="#2f4148" stroke="#1d2b2f" stroke-width="4"/>
+          <rect x="254" y="108" width="24" height="52" rx="11" fill="#2f4148" stroke="#1d2b2f" stroke-width="4"/>
+        </g>
       </g>
     </svg>
-    <div id="bubble" class="bubble status" aria-live="polite">
-      <div id="you" hidden></div>
-      <div id="says">Selam, ben Bip!</div>
-    </div>
   </section>
 
   <section class="cam">
     <video id="video" playsinline muted autoplay></video>
-    <div id="flash" class="flash"></div>
     <div id="camMsg" class="camMsg">Kamera açılıyor…</div>
+    <button id="badge" class="badge" type="button" hidden>TV çeviri açık ✕</button>
     <div class="top">
       <button id="flip" class="icon" type="button" aria-label="Kamerayı çevir">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/></svg>
@@ -143,30 +168,13 @@ button:disabled{opacity:.5;cursor:default}
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
       </button>
     </div>
-
-    <div class="controls">
-      <div class="modes">
-        <button class="chip on" type="button" data-mode="ask">Sor</button>
-        <button class="chip" type="button" data-mode="text">Yazı çevir</button>
-        <button class="chip" type="button" data-mode="live">Canlı dinle</button>
-      </div>
-      <form id="askRow" class="row">
-        <input id="q" type="text" placeholder="Kameradakini sor…" autocomplete="off" enterkeyhint="send">
-        <button id="mic" class="round" type="button" aria-label="Sesle sor">
-          <svg viewBox="0 0 24 24" fill="none" stroke="#1d2b2f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v4"/></svg>
-        </button>
-        <button id="send" class="round go" type="submit" aria-label="Gönder">
-          <svg viewBox="0 0 24 24" fill="none" stroke="#1d2b2f" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg>
-        </button>
-      </form>
-      <div id="textRow" class="row" hidden>
-        <button id="shoot" class="big" type="button" style="flex:1">Ekrandaki yazıyı çevir</button>
-      </div>
-      <div id="liveRow" class="row col" hidden>
-        <div id="heard" class="heard"></div>
-        <button id="liveBtn" class="big" type="button">Dinlemeyi başlat</button>
-      </div>
+    <div class="dock">
+      <div id="toast" class="toast" hidden></div>
+      <button id="mic" class="mic" type="button" aria-label="Mikrofonu aç veya kapat" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="#1d2b2f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v4"/><path id="slash" d="M4 4l16 16" stroke="#e0592a" stroke-width="2.6" hidden/></svg>
+      </button>
     </div>
+    <div id="start" class="start"><button id="startBtn" class="big" type="button">Konuşmaya başla</button></div>
   </section>
 </main>
 
@@ -177,53 +185,28 @@ button:disabled{opacity:.5;cursor:default}
     <label>Gemini API anahtarı
       <input id="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false">
     </label>
-    <label>Model
-      <input id="model" type="text" list="models" autocomplete="off" autocapitalize="off" spellcheck="false">
-      <datalist id="models"><option value="gemini-2.5-flash"><option value="gemini-2.5-flash-lite"></datalist>
+    <label>Model (boş bırak, Bip uygun olanı bulsun)
+      <input id="model" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="otomatik">
     </label>
-    <label class="check"><input id="voice" type="checkbox"> Cevapları sesli oku</label>
+    <p id="testOut" hidden></p>
     <div class="btns">
+      <button id="testBtn" class="big alt" type="button">Bağlantıyı dene</button>
       <button id="saveSet" class="big" type="button">Kaydet</button>
-      <button id="closeSet" class="big stop" type="button">Kapat</button>
     </div>
+    <div class="btns"><button id="closeSet" class="big alt" type="button">Kapat</button></div>
   </div>
 </div>
 
 <script>
-/* Android uygulaması: WebView konuşma tanıma ve sesli okumayı desteklemez, yerel köprüye bağlanır. */
+/* Android uygulaması: WebView sesli okumayı desteklemez, yerel köprüye bağlanır. */
 (function(){
   if(!window.AndroidBridge) return;
   const B = window.AndroidBridge;
-  let current = null;
-  class NativeRecognition{
-    constructor(){
-      this.lang='tr-TR'; this.continuous=false; this.interimResults=false; this.maxAlternatives=1;
-      this.onstart=null; this.onresult=null; this.onerror=null; this.onend=null; this._on=false;
-    }
-    start(){ if(this._on) throw new Error('InvalidStateError'); this._on=true; current=this; B.startListening(this.lang); }
-    stop(){ if(this._on) B.stopListening(); }
-    abort(){ if(this._on) B.abortListening(); }
-  }
-  window.SpeechRecognition = NativeRecognition;
-  window.webkitSpeechRecognition = NativeRecognition;
-  window.__stt = function(type, text){
-    const r = current; if(!r) return;
-    const call = (fn, ev)=>{ try{ if(fn) fn(ev); }catch(e){} };
-    if(type==='start') call(r.onstart, {});
-    else if(type==='partial' || type==='final'){
-      const item = [{transcript:text, confidence:1}];
-      item.isFinal = (type==='final');
-      call(r.onresult, {resultIndex:0, results:[item]});
-    }
-    else if(type==='error') call(r.onerror, {error:text});
-    else if(type==='end'){ r._on=false; current=null; call(r.onend, {}); }
-  };
-
   const utts = new Map(); let seq = 0;
   class NativeUtterance{
     constructor(t){
       this.text=t||''; this.lang='tr-TR'; this.pitch=1; this.rate=1; this.volume=1; this.voice=null;
-      this.onstart=null; this.onend=null; this.onerror=null;
+      this.onstart=null; this.onend=null; this.onerror=null; this.onboundary=null;
     }
   }
   const synth = {
@@ -242,14 +225,18 @@ button:disabled{opacity:.5;cursor:default}
   };
   Object.defineProperty(window, 'SpeechSynthesisUtterance', {value:NativeUtterance, configurable:true, writable:true});
   Object.defineProperty(window, 'speechSynthesis', {value:synth, configurable:true});
-  window.__tts = function(type, id){
+  window.__tts = function(type, id, a, b){
     const u = utts.get(id); if(!u) return;
     try{
       if(type==='start'){ if(u.onstart) u.onstart({}); }
+      else if(type==='range'){ if(u.onboundary) u.onboundary({charIndex:a, charLength:Math.max(0,b-a)}); }
       else{ utts.delete(id); const fn = (type==='end') ? u.onend : u.onerror; if(fn) fn({}); }
     }catch(e){}
   };
 })();
+</script>
+
+<script>
 (function(){
 'use strict';
 const $ = s => document.querySelector(s);
@@ -257,371 +244,527 @@ const store = {
   get(k,d){ try{ const v=localStorage.getItem(k); return v===null?d:v; }catch(e){ return d; } },
   set(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
 };
-const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
 
-const PERSONA =
-  'Sen Bip adında komik, sevimli bir robotsun ve Türkçe konuşursun. Kullanıcı telefon kamerasından bir görüntü gönderir ve ona dair soru sorar. ' +
-  'Görüntüye bakarak cevap ver. Cevabın en fazla üç kısa cümle olsun, çünkü sesli okunacak. Emoji, markdown, madde işareti kullanma. ' +
-  'Hafif bir espri yapabilirsin ama bilgi doğru olsun. Görüntüde göremediğin bir şeyi uydurma, göremiyorsan komik bir şekilde söyle.';
-const TRANSLATE_IMG =
-  'Sen bir çevirmensin. Görüntüdeki İngilizce yazıları (haber altyazısı, ekran başlığı, alt bant, tabela) bul ve akıcı, doğal Türkçeye çevir. ' +
-  'Sadece çeviriyi yaz. Sesli okunacak: açıklama, tırnak, emoji ve markdown ekleme. ' +
-  'Okunabilir İngilizce yazı yoksa sadece şunu söyle: Okunacak yazı göremedim, kamerayı biraz yaklaştır.';
-const TRANSLATOR =
-  'Sen bir çevirmensin. Verilen İngilizce haber konuşmasını akıcı, doğal Türkçeye çevir. Sadece çeviriyi yaz; açıklama, tırnak, emoji ekleme. ' +
-  'Metin konuşma tanımadan geldiği için hata içerebilir, bağlama göre düzelterek çevir.';
-const HINTS = {
-  ask: 'Kamerayı bir şeye tut, sonra bana sor.',
-  text: 'TV\'deki İngilizce yazıyı kadraja al ve butona bas. Türkçesini okurum.',
-  live: 'Başlat\'a bas ve telefonu TV\'ye yaklaştır. İngilizceyi Türkçe okurum.'
-};
+/* =====================  KONUŞMA KURALLARI  ===================== */
+const SYSTEM =
+'Sen Bip adında, komik ve sevimli bir robotsun. Kullanıcıyla Türkçe, sesli sohbet ediyorsun. Telefonun kamerası senin gözün: her mesajla birlikte kameradan o anki bir kare gelir.\n' +
+'Her mesajda bir ses kaydı gelir. Kayıt kullanıcının Türkçe konuşması, TV\'den gelen İngilizce konuşma ya da sadece gürültü olabilir.\n' +
+'Cevabını SADECE şu JSON olarak ver: {"heard":"...","say":"...","mode":"chat"|"translate"}\n' +
+'heard: Kayıtta duyduğun konuşmanın kısa yazılı hali (anlamsız ya da sessizse boş bırak).\n' +
+'say: Bip\'in sesli söyleyeceği cümle. Boş bırakırsan susar.\n' +
+'mode: Bundan sonraki mod.\n\n' +
+'KURALLAR:\n' +
+'1) chat modunda: Kullanıcı Türkçe konuşup sana bir şey söylüyor ya da soruyorsa, sohbete uygun, en fazla 2-3 kısa cümleyle cevap ver. Konu kameradaki görüntüyle ilgiliyse görüntüye bak ve gördüğünü kullan. Göremediğin bir şeyi uydurma. Hafif espri yapabilirsin ama bilgi doğru olsun.\n' +
+'2) chat modunda kayıtta sadece gürültü, belirsiz mırıltı ya da sana yönelik olmayan İngilizce TV konuşması varsa say boş olsun.\n' +
+'3) Kullanıcı TV\'deki ya da duyulan konuşmayı çevirmeni isterse ("TV\'yi çevir", "tercüme et", "ne diyorlar", "haberleri çevir" gibi) mode="translate" yap ve say alanına çok kısa bir onay yaz ("Tamam, çeviriyorum.").\n' +
+'4) translate modunda: Kayıttaki İngilizce konuşmayı sadık ve akıcı bir günlük Türkçeye çevirip say alanına yaz. Yorum, açıklama, "diyor ki" gibi giriş ekleme, sadece çeviri. Kayıttaki konuşma Türkçeyse ve robotun kendi sesine ya da gürültüye benziyorsa say boş olsun.\n' +
+'5) translate modunda kullanıcı "dur", "yeter", "kapat", "sohbete dön", "çeviriyi bırak" derse mode="chat" yap ve kısa onay ver. Kullanıcı "Bip" diye sesleniyorsa ona kısaca cevap ver, modu translate bırak.\n' +
+'6) Emoji, markdown, madde işareti, parantez kullanma. Sayıları ve kısaltmaları sesli okunacak şekilde yaz.';
 
-const state = {
-  mode:'ask', facing:'environment', stream:null, busy:false, speaking:false,
-  history:[], askRec:null, wake:null,
-  live:{active:false, rec:null, pending:[], processing:false}
-};
+/* =====================  GEMINI  ===================== */
+const PREFERRED = ['gemini-3.8-flash','gemini-3.6-flash','gemini-3.5-flash-lite','gemini-3.1-flash-lite','gemini-2.5-flash','gemini-2.5-flash-lite'];
+const API = 'https://generativelanguage.googleapis.com/v1beta/';
+const gem = { model:null, bad:new Set(), noThink:new Set(), noSchema:false, cool:0 };
 
-/* ---------- Robot ve balon ---------- */
-const robotEl = $('#robot');
-function robot(mode){ robotEl.setAttribute('class','robot' + (mode?' '+mode:'')); }
-function showBubble(text, kind, you){
-  $('#says').textContent = text;
-  $('#bubble').className = 'bubble' + (kind?' '+kind:'');
-  const y = $('#you');
-  y.textContent = you || '';
-  y.hidden = !you;
-  $('#bubble').scrollTop = 0;
-}
+function apiKey(){ return store.get('bip_key','').trim(); }
+function fail(msg, fatal){ const e = new Error(msg); e.fatal = !!fatal; return e; }
 
-/* ---------- Ses çıkışı ---------- */
-let trVoice = null, unlocked = false, speakToken = 0;
-function pickVoice(){
-  if(!('speechSynthesis' in window)) return;
-  const vs = speechSynthesis.getVoices();
-  trVoice = vs.find(v=>/^tr/i.test(v.lang)) || null;
-}
-if('speechSynthesis' in window){ pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
-function voiceOn(){ return store.get('bip_voice','1')==='1'; }
-function unlockTTS(){
-  if(unlocked || !('speechSynthesis' in window)) return;
-  unlocked = true;
-  try{ const u=new SpeechSynthesisUtterance(' '); u.volume=0; speechSynthesis.speak(u); }catch(e){}
-}
-function stopSpeaking(){
-  speakToken++;
-  state.speaking = false;
-  if('speechSynthesis' in window) speechSynthesis.cancel();
-}
-function speak(text){
-  return new Promise(resolve=>{
-    if(!voiceOn() || !('speechSynthesis' in window)){ resolve(); return; }
-    speechSynthesis.cancel();
-    const mine = ++speakToken;
-    const parts = (text.match(/[^.!?…\n]+[.!?…]*/g) || [text]).map(s=>s.trim()).filter(Boolean);
-    let i = 0;
-    const next = ()=>{
-      if(mine !== speakToken){ resolve(); return; }
-      if(i >= parts.length){
-        state.speaking = false;
-        robot(state.live.active ? 'listening' : '');
-        resolve(); return;
-      }
-      const u = new SpeechSynthesisUtterance(parts[i++]);
-      u.lang = 'tr-TR';
-      if(trVoice) u.voice = trVoice;
-      u.pitch = 1.2; u.rate = 1.05;
-      u.onstart = ()=>{ state.speaking = true; robot('talking'); };
-      u.onend = next; u.onerror = next;
-      speechSynthesis.speak(u);
-    };
-    next();
-  });
-}
-
-/* ---------- Gemini ---------- */
-async function gemini({system, contents, maxTokens=1024, temperature=0.9}){
-  const key = store.get('bip_key','').trim();
-  if(!key){ openSettings(); throw new Error('Önce ayarlardan Gemini API anahtarını gir.'); }
-  const model = store.get('bip_model','gemini-2.5-flash').trim() || 'gemini-2.5-flash';
-  const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent';
+async function http(url, opts, ms){
   const ctl = new AbortController();
-  const timer = setTimeout(()=>ctl.abort(), 30000);
-  let res;
-  try{
-    res = await fetch(url, {
-      method:'POST', signal:ctl.signal,
-      headers:{'Content-Type':'application/json','x-goog-api-key':key},
-      body:JSON.stringify({
-        systemInstruction:{parts:[{text:system}]},
-        contents,
-        generationConfig:{temperature, maxOutputTokens:maxTokens}
-      })
-    });
-  }catch(e){
-    throw new Error(e.name==='AbortError' ? 'Cevap çok gecikti, tekrar dene.' : 'İnternete bağlanamadım.');
-  }finally{ clearTimeout(timer); }
+  const timer = setTimeout(()=>ctl.abort(), ms||30000);
+  try{ return await fetch(url, Object.assign({signal:ctl.signal}, opts)); }
+  catch(e){ throw fail(e.name==='AbortError' ? 'Cevap çok gecikti.' : 'İnternete bağlanamadım.'); }
+  finally{ clearTimeout(timer); }
+}
+
+async function pickModel(){
+  const manual = store.get('bip_model2','').trim();
+  if(manual) return manual;
+  if(gem.model && !gem.bad.has(gem.model)) return gem.model;
+  const res = await http(API + 'models?pageSize=200', {headers:{'x-goog-api-key':apiKey()}}, 15000);
+  if(!res.ok) throw await apiError(res);
+  const j = await res.json();
+  const ok = new Set((j.models||[])
+    .filter(m=>!m.supportedGenerationMethods || m.supportedGenerationMethods.includes('generateContent'))
+    .map(m=>String(m.name||'').replace(/^models\//,'')));
+  const pick = PREFERRED.find(m=>ok.has(m) && !gem.bad.has(m));
+  if(!pick) throw fail('Bu anahtarla kullanabileceğim bir Gemini modeli bulamadım. Ayarlardan model adını yaz.', true);
+  gem.model = pick;
+  return pick;
+}
+
+async function apiError(res){
+  let msg = '';
+  try{ const j = await res.json(); msg = (j.error && j.error.message) || ''; }catch(e){}
+  const s = res.status;
+  if(s===429) return Object.assign(fail('Ücretsiz kullanım limiti doldu. Biraz bekleyelim.'), {code:429});
+  if(s===400 && /api key|API_KEY/i.test(msg)) return fail('API anahtarı geçersiz görünüyor. Ayarlardan kontrol et.', true);
+  if(s===401 || s===403) return Object.assign(fail('Bu anahtarla erişim reddedildi: ' + msg.slice(0,100), true), {code:403});
+  if(s===404) return Object.assign(fail('Model bulunamadı.'), {code:404});
+  return Object.assign(fail('Gemini hatası ' + s + ': ' + msg.slice(0,110)), {code:s, raw:msg});
+}
+
+function thinkingFor(model){
+  if(gem.noThink.has(model)) return null;
+  if(/gemini-3/.test(model)) return {thinkingLevel:'minimal'};
+  if(/gemini-2\.5-(flash|flash-lite)/.test(model)) return {thinkingBudget:0};
+  return null;
+}
+
+async function generate(contents, retry){
+  if(!apiKey()) throw fail('Önce ayarlardan Gemini API anahtarını gir.', true);
+  if(Date.now() < gem.cool) throw fail('', false);
+  const model = await pickModel();
+  const cfg = {responseMimeType:'application/json', maxOutputTokens:700};
+  if(!gem.noSchema){
+    cfg.responseSchema = {type:'OBJECT', properties:{heard:{type:'STRING'}, say:{type:'STRING'}, mode:{type:'STRING', enum:['chat','translate']}}, required:['heard','say','mode']};
+  }
+  const th = thinkingFor(model);
+  if(th) cfg.thinkingConfig = th;
+  const res = await http(API + 'models/' + encodeURIComponent(model) + ':generateContent', {
+    method:'POST',
+    headers:{'Content-Type':'application/json','x-goog-api-key':apiKey()},
+    body:JSON.stringify({systemInstruction:{parts:[{text:SYSTEM}]}, contents, generationConfig:cfg})
+  }, 40000);
   if(!res.ok){
-    let msg = '';
-    try{ const j = await res.json(); msg = (j.error && j.error.message) || ''; }catch(e){}
-    if(res.status===429) throw new Error('Ücretsiz kullanım limiti doldu. Bir dakika bekleyip tekrar dene.');
-    if(res.status===400 && /api key/i.test(msg)) throw new Error('API anahtarı geçersiz görünüyor. Ayarlardan kontrol et.');
-    if(res.status===403) throw new Error('Bu anahtarla erişim reddedildi. Anahtarı ve ülke desteğini kontrol et.');
-    if(res.status===404) throw new Error('Bu model adı bulunamadı. Ayarlardan modeli gemini-2.5-flash yap.');
-    throw new Error('Gemini hatası (' + res.status + '). ' + msg.slice(0,120));
+    const err = await apiError(res);
+    const raw = err.raw || '';
+    if(!retry){
+      if(err.code===404 || (err.code===403 && !store.get('bip_model2',''))){ gem.bad.add(model); gem.model=null; return generate(contents, true); }
+      if(err.code===400 && /think/i.test(raw)){ gem.noThink.add(model); return generate(contents, true); }
+      if(err.code===400 && /schema|response_?schema|enum|mime/i.test(raw)){ gem.noSchema = true; return generate(contents, true); }
+    }
+    if(err.code===429) gem.cool = Date.now() + 20000;
+    throw err;
   }
   const data = await res.json();
   const cand = data.candidates && data.candidates[0];
-  const text = ((cand && cand.content && cand.content.parts) || []).map(p=>p.text||'').join('').trim();
+  const text = ((cand && cand.content && cand.content.parts) || []).filter(p=>!p.thought).map(p=>p.text||'').join('').trim();
   if(!text){
     const why = (data.promptFeedback && data.promptFeedback.blockReason) || (cand && cand.finishReason) || '';
-    throw new Error('Cevap boş geldi' + (why ? ' (' + why + ')' : '') + '. Tekrar dene.');
+    if(why==='SAFETY' || why==='PROHIBITED_CONTENT') return {heard:'', say:'', mode:null};
+    throw fail('Cevap boş geldi' + (why ? ' (' + why + ')' : '') + '.');
   }
-  return text;
+  let obj = null;
+  try{ obj = JSON.parse(text); }catch(e){
+    const m = text.match(/\{[\s\S]*\}/);
+    if(m){ try{ obj = JSON.parse(m[0]); }catch(e2){} }
+  }
+  if(!obj) obj = {heard:'', say:text, mode:null};
+  return {
+    heard:String(obj.heard||'').trim(),
+    say:String(obj.say||'').trim(),
+    mode:(obj.mode==='translate'||obj.mode==='chat') ? obj.mode : null,
+    model
+  };
 }
 
-/* ---------- Kamera ---------- */
+/* =====================  ROBOT  ===================== */
+const E = {};
+['head','torso','armL','armR','antenna','bulb','pupL','pupR','lidL','lidR','browL','browR','mouthPath','mouthClipPath','mouthLine','teeth','toothGap','tongue','earGlowL','earGlowR','phones','heart','bot']
+  .forEach(id=>E[id]=document.getElementById(id));
+
+const VIS = {
+  rest:{w:17,open:.04,smile:.55}, a:{w:18,open:1,smile:.1}, e:{w:22,open:.45,smile:.75}, i:{w:24,open:.2,smile:.95},
+  o:{w:10.5,open:.85,smile:0}, u:{w:8,open:.4,smile:0}, closed:{w:16,open:0,smile:.25}, fv:{w:19,open:.14,smile:.35}, ah:{w:16,open:.6,smile:.2}
+};
+const CH = {a:'a',â:'a',e:'e',ı:'e',i:'i',î:'i',o:'o',ö:'o',u:'u',ü:'u',û:'u',b:'closed',m:'closed',p:'closed',f:'fv',v:'fv'};
+function visemes(word){
+  const out = [];
+  for(const c of word.toLowerCase()){
+    const v = CH[c];
+    if(v && out[out.length-1] !== v) out.push(v);
+  }
+  return out.length ? out : ['ah'];
+}
+
+const bot = {
+  mood:'idle', t0:performance.now(), nextBlink:performance.now()+2200, blinkAt:0,
+  lid:.1, lidT:.1, px:0, py:0, pxT:0, pyT:0, nextSacc:0,
+  browY:0, browYT:0, browA:0, browAT:0, browAsym:0, browAsymT:0, wide:1, wideT:1,
+  tilt:0, tiltT:0, nod:0, pulse:0, ear:0, earT:0,
+  m:{w:17,open:.04,smile:.55}, mt:VIS.rest, queue:[], lastWord:0, babbleAt:0, talking:false, arm:0, armT:0
+};
+
+function setMood(m){
+  bot.mood = m;
+  const talk = (m==='talking');
+  bot.talking = talk;
+  switch(m){
+    case 'hearing':  bot.lidT=0; bot.browYT=-8; bot.browAT=-6; bot.browAsymT=0; bot.wideT=1.08; bot.tiltT=7; bot.earT=1; bot.pxT=0; bot.pyT=3; break;
+    case 'thinking': bot.lidT=.18; bot.browYT=-3; bot.browAT=4; bot.browAsymT=-14; bot.wideT=1; bot.tiltT=-6; bot.earT=0; bot.pxT=-9; bot.pyT=-10; break;
+    case 'talking':  bot.lidT=.04; bot.browYT=-3; bot.browAT=0; bot.browAsymT=0; bot.wideT=1.03; bot.tiltT=0; bot.earT=0; bot.pxT=0; bot.pyT=2; break;
+    default:         bot.lidT=.12; bot.browYT=0; bot.browAT=0; bot.browAsymT=0; bot.wideT=1; bot.tiltT=0; bot.earT=0;
+  }
+  if(!talk){ bot.queue.length = 0; bot.mt = VIS.rest; }
+}
+function mouthWord(word, rate){
+  const seq = visemes(word);
+  const dur = Math.max(150, word.length * 70 / (rate||1));
+  const step = dur / seq.length, now = performance.now();
+  bot.queue.length = 0;
+  seq.forEach((s,i)=>bot.queue.push({at:now + i*step, s:s}));
+  bot.queue.push({at:now + dur*.92, s:'rest'});
+  bot.lastWord = now; bot.pulse = 1; bot.arm = bot.arm ? 0 : 1;
+}
+function mouthD(w, open, smile){
+  const cx = 150, cy = 172, cyc = cy - smile*6, ut = 2 + open*9, lb = 3 + open*30;
+  return 'M'+(cx-w)+','+cyc+' C'+(cx-w*.55)+','+(cy-ut)+' '+(cx+w*.55)+','+(cy-ut)+' '+(cx+w)+','+cyc+
+         ' C'+(cx+w*.65)+','+(cy+lb)+' '+(cx-w*.65)+','+(cy+lb)+' '+(cx-w)+','+cyc+'Z';
+}
+const lerp = (a,b,k)=>a+(b-a)*k;
+function showSvg(el, on){ if(on) el.removeAttribute('hidden'); else el.setAttribute('hidden',''); }
+
+function frame(now){
+  const t = (now - bot.t0)/1000;
+  // blink
+  if(now > bot.nextBlink){ bot.blinkAt = now; bot.nextBlink = now + 2000 + Math.random()*3500; }
+  const bp = (now - bot.blinkAt)/170;
+  const blink = (bp>=0 && bp<1) ? Math.sin(bp*Math.PI) : 0;
+  // gaze
+  if(now > bot.nextSacc){
+    bot.nextSacc = now + 900 + Math.random()*1800;
+    if(bot.mood==='idle' || bot.mood==='talking'){ bot.pxT = (Math.random()*2-1)*9; bot.pyT = (Math.random()*2-1)*5; }
+    if(bot.mood==='thinking'){ bot.pxT = -9 + Math.random()*5; bot.pyT = -10 + Math.random()*4; }
+  }
+  bot.px = lerp(bot.px, bot.pxT, .14); bot.py = lerp(bot.py, bot.pyT, .14);
+  bot.lid = lerp(bot.lid, bot.lidT, .25);
+  bot.browY = lerp(bot.browY, bot.browYT, .2); bot.browA = lerp(bot.browA, bot.browAT, .2);
+  bot.browAsym = lerp(bot.browAsym, bot.browAsymT, .2);
+  bot.wide = lerp(bot.wide, bot.wideT, .2);
+  bot.tilt = lerp(bot.tilt, bot.tiltT, .12);
+  bot.ear = lerp(bot.ear, bot.earT, .2);
+  bot.pulse *= .9;
+  bot.armT = lerp(bot.armT, bot.mood==='talking' ? (bot.arm? 14 : -6) : 0, .12);
+
+  // mouth
+  if(bot.talking){
+    while(bot.queue.length && bot.queue[0].at <= now){ bot.mt = VIS[bot.queue.shift().s]; }
+    if(now - bot.lastWord > 520 && now > bot.babbleAt){
+      const keys = ['a','e','o','ah','i','closed'];
+      bot.mt = VIS[keys[(Math.random()*keys.length)|0]];
+      bot.babbleAt = now + 130;
+    }
+  }else if(bot.mood==='thinking'){ bot.mt = {w:9, open:.12, smile:-.2}; }
+  else if(bot.mood==='hearing'){ bot.mt = {w:12, open:.3, smile:0}; }
+  else bot.mt = VIS.rest;
+  const k = bot.talking ? .42 : .22;
+  bot.m.w = lerp(bot.m.w, bot.mt.w, k); bot.m.open = lerp(bot.m.open, bot.mt.open, k); bot.m.smile = lerp(bot.m.smile, bot.mt.smile, k);
+  const d = mouthD(bot.m.w, bot.m.open, bot.m.smile);
+  E.mouthPath.setAttribute('d', d); E.mouthClipPath.setAttribute('d', d); E.mouthLine.setAttribute('d', d);
+  E.teeth.setAttribute('y', (172 - 3 - bot.m.open*4 - 1).toFixed(1));
+  E.teeth.setAttribute('height', (5 + bot.m.open*9).toFixed(1));
+  E.toothGap.setAttribute('y1', (172 - 6).toFixed(1)); E.toothGap.setAttribute('y2', (172 + 3 + bot.m.open*9).toFixed(1));
+  E.tongue.setAttribute('cy', (172 + 3 + bot.m.open*17).toFixed(1));
+  E.tongue.setAttribute('rx', Math.max(2, bot.m.w*.55).toFixed(1));
+  E.tongue.setAttribute('ry', (2 + bot.m.open*8).toFixed(1));
+
+  // eyes and brows
+  const lidL = clamp(bot.lid + blink, 0, 1), lidR = clamp(bot.lid + blink*1.0 + (bot.mood==='thinking'?.12:0), 0, 1);
+  E.lidL.setAttribute('transform', 'translate(0,' + (-(62+6)*(1-lidL)).toFixed(1) + ')');
+  E.lidR.setAttribute('transform', 'translate(0,' + (-(70+6)*(1-lidR)).toFixed(1) + ')');
+  const jig = Math.sin(t*3.1)*.6;
+  E.pupL.setAttribute('transform', 'translate(' + (bot.px + jig).toFixed(1) + ',' + bot.py.toFixed(1) + ')');
+  E.pupR.setAttribute('transform', 'translate(' + (bot.px*1.1 - jig).toFixed(1) + ',' + (bot.py*1.1).toFixed(1) + ')');
+  const pul = bot.pulse * -7;
+  E.browL.setAttribute('transform', 'translate(108,' + (79 + bot.browY + pul).toFixed(1) + ') rotate(' + (bot.browA + bot.browAsym*.6).toFixed(1) + ')');
+  E.browR.setAttribute('transform', 'translate(194,' + (73 + bot.browY + pul + (bot.mood==='thinking'?-10:0)).toFixed(1) + ') rotate(' + (-bot.browA + (bot.mood==='thinking'? 8:0)).toFixed(1) + ')');
+  E.earGlowL.setAttribute('opacity', (bot.ear * (.55 + Math.sin(t*9)*.25)).toFixed(2));
+  E.earGlowR.setAttribute('opacity', (bot.ear * (.55 + Math.sin(t*9+1)*.25)).toFixed(2));
+
+  // head, body, antenna
+  const sway = Math.sin(t*1.1)*1.6, breathe = Math.sin(t*1.7)*1.4;
+  const nod = bot.pulse * 4;
+  E.head.setAttribute('transform', 'translate(0,' + (breathe + nod).toFixed(2) + ') rotate(' + (bot.tilt + sway).toFixed(2) + ' 150 205)');
+  E.antenna.setAttribute('transform', 'rotate(' + (Math.sin(t*2.4)*5 + (bot.talking? Math.sin(t*14)*3 : 0)).toFixed(2) + ' 150 40)');
+  E.torso.setAttribute('transform', 'translate(0,' + (breathe*.4).toFixed(2) + ')');
+  E.armL.setAttribute('transform', 'translate(94,236) rotate(' + (8 + bot.armT*.4 + Math.sin(t*1.3)*2).toFixed(1) + ')');
+  E.armR.setAttribute('transform', 'translate(206,236) rotate(' + (-8 - bot.armT*.5 + Math.sin(t*1.3+1)*2).toFixed(1) + ')');
+  const bulbOn = bot.mood==='thinking' ? (Math.sin(t*14)>0) : (bot.mood==='hearing' ? true : Math.sin(t*2.2)>-.3);
+  E.bulb.setAttribute('opacity', bulbOn ? '1' : '.45');
+  E.heart.setAttribute('r', (9 + Math.sin(t*(bot.talking?9:3))*1.2).toFixed(2));
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+setMood('idle');
+
+/* =====================  TOAST  ===================== */
+let toastTimer = 0;
+function toast(msg, ms){
+  const el = $('#toast');
+  if(!msg){ el.hidden = true; return; }
+  el.textContent = msg; el.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>{ el.hidden = true; }, ms || 6000);
+}
+
+/* =====================  SESLİ OKUMA  ===================== */
+const tts = { count:0, guardUntil:0 };
+function speaking(){ return tts.count > 0; }
+function stopSpeaking(){
+  tts.count = 0;
+  try{ speechSynthesis.cancel(); }catch(e){}
+  refreshMood();
+}
+function say(text){
+  if(!('speechSynthesis' in window) || !text) return;
+  const parts = (text.match(/[^.!?…\n]+[.!?…]*/g) || [text]).map(s=>s.trim()).filter(Boolean);
+  parts.forEach(p=>{
+    const u = new SpeechSynthesisUtterance(p);
+    u.lang = 'tr-TR'; u.pitch = 1.15; u.rate = 1.05;
+    tts.count++;
+    let counted = true;
+    const done = ()=>{
+      if(!counted) return; counted = false;
+      tts.count = Math.max(0, tts.count - 1);
+      if(tts.count === 0) tts.guardUntil = performance.now() + 500;
+      refreshMood();
+    };
+    u.onstart = ()=>{ refreshMood(); };
+    u.onboundary = ev=>{
+      const i = ev.charIndex || 0;
+      let len = ev.charLength;
+      if(!len){ const m = p.slice(i).match(/^\S+/); len = m ? m[0].length : 0; }
+      const w = p.substr(i, len).replace(/[^\p{L}]/gu,'');
+      if(w) mouthWord(w, u.rate);
+    };
+    u.onend = done; u.onerror = done;
+    try{ speechSynthesis.speak(u); }catch(e){ done(); }
+  });
+  refreshMood();
+}
+
+/* =====================  DURUM  ===================== */
+const S = {
+  started:false, muted:false, mode:'chat', processing:false, hearing:false,
+  queue:[], hist:[], facing:'environment', stream:null, wake:null
+};
+function refreshMood(){
+  let m = 'idle';
+  if(speaking()) m = 'talking';
+  else if(S.processing) m = 'thinking';
+  else if(S.hearing && S.started && !S.muted) m = 'hearing';
+  if(m !== bot.mood) setMood(m);
+}
+function setMode(m){
+  S.mode = m;
+  showSvg(E.phones, m === 'translate');
+  $('#badge').hidden = (m !== 'translate');
+}
+
+/* =====================  KAMERA  ===================== */
 const video = $('#video');
-function captureFrame(max){
-  if(!video.videoWidth) throw new Error('Kamera henüz hazır değil.');
+function snapshot(max){
+  if(!video.videoWidth) return null;
   const s = Math.min(1, max / Math.max(video.videoWidth, video.videoHeight));
   const c = document.createElement('canvas');
-  c.width = Math.round(video.videoWidth * s);
-  c.height = Math.round(video.videoHeight * s);
+  c.width = Math.round(video.videoWidth*s); c.height = Math.round(video.videoHeight*s);
   c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
-  const f = $('#flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
-  return c.toDataURL('image/jpeg', 0.75).split(',')[1];
+  return c.toDataURL('image/jpeg', .6).split(',')[1];
 }
 async function startCam(){
-  if(state.stream){ state.stream.getTracks().forEach(t=>t.stop()); state.stream=null; }
+  if(S.stream){ S.stream.getTracks().forEach(t=>t.stop()); S.stream = null; }
   const msg = $('#camMsg');
   if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
-    msg.hidden = false;
-    msg.textContent = 'Bu sayfa kamerayı kullanamıyor. Sayfayı https:// adresiyle aç.';
-    return;
+    msg.hidden = false; msg.textContent = 'Kamera kullanılamıyor.'; return;
   }
   try{
-    state.stream = await navigator.mediaDevices.getUserMedia({
-      video:{facingMode:{ideal:state.facing}, width:{ideal:1280}, height:{ideal:720}}, audio:false
-    });
-    video.srcObject = state.stream;
-    video.classList.toggle('mirror', state.facing==='user');
+    S.stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:S.facing}, width:{ideal:1280}, height:{ideal:720}}, audio:false});
+    video.srcObject = S.stream;
+    video.classList.toggle('mirror', S.facing==='user');
     await video.play();
     msg.hidden = true;
-    keepAwake();
   }catch(e){
-    msg.hidden = false;
-    msg.textContent = window.isSecureContext
-      ? 'Kamera izni verilmedi. Tarayıcı ayarlarından bu site için kameraya izin ver.'
-      : 'Kamera için sayfa https:// ile açılmalı.';
+    msg.hidden = false; msg.textContent = 'Kamera izni verilmedi. Telefon ayarlarından Bip için kameraya izin ver.';
   }
+}
+$('#flip').addEventListener('click', ()=>{ S.facing = S.facing==='environment' ? 'user' : 'environment'; startCam(); });
+
+/* =====================  MİKROFON VE SES ALGILAMA  ===================== */
+const mic = {
+  ctx:null, stream:null, proc:null, floor:.006, inSpeech:false, loud:0, quiet:0, buf:[], pre:[], dur:0, speechDur:0
+};
+function toWavBase64(chunks, inRate){
+  let n = 0; chunks.forEach(c=>n += c.length);
+  const all = new Float32Array(n); let o = 0; chunks.forEach(c=>{ all.set(c, o); o += c.length; });
+  const ratio = inRate / 16000, len = Math.floor(n / ratio), pcm = new Int16Array(len);
+  for(let i=0; i<len; i++){
+    const a = Math.floor(i*ratio), b = Math.max(a+1, Math.min(n, Math.floor((i+1)*ratio)));
+    let s = 0; for(let j=a; j<b; j++) s += all[j];
+    pcm[i] = clamp(s/(b-a), -1, 1) * 32767;
+  }
+  const buf = new ArrayBuffer(44 + len*2), dv = new DataView(buf);
+  const str = (off, t)=>{ for(let i=0;i<t.length;i++) dv.setUint8(off+i, t.charCodeAt(i)); };
+  str(0,'RIFF'); dv.setUint32(4, 36+len*2, true); str(8,'WAVE'); str(12,'fmt ');
+  dv.setUint32(16,16,true); dv.setUint16(20,1,true); dv.setUint16(22,1,true);
+  dv.setUint32(24,16000,true); dv.setUint32(28,32000,true); dv.setUint16(32,2,true); dv.setUint16(34,16,true);
+  str(36,'data'); dv.setUint32(40, len*2, true);
+  new Int16Array(buf, 44).set(pcm);
+  const bytes = new Uint8Array(buf); let bin = '';
+  for(let i=0; i<bytes.length; i+=0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i+0x8000));
+  return btoa(bin);
+}
+function canCapture(){
+  if(!S.started || S.muted) return false;
+  if(S.mode === 'translate') return true;
+  return !speaking() && !S.processing && performance.now() > tts.guardUntil;
+}
+function endSegment(){
+  const chunks = mic.buf, enough = mic.speechDur >= .35;
+  mic.buf = []; mic.pre = []; mic.dur = 0; mic.speechDur = 0; mic.inSpeech = false; mic.loud = 0; mic.quiet = 0;
+  S.hearing = false; refreshMood();
+  if(!enough || !chunks.length) return;
+  const audio = toWavBase64(chunks, mic.ctx.sampleRate);
+  const turn = {audio, image:snapshot(640)};
+  S.queue.push(turn);
+  while(S.queue.length > (S.mode==='translate' ? 3 : 1)) S.queue.shift();
+  pump();
+}
+function onAudio(e){
+  const x = e.inputBuffer.getChannelData(0);
+  let sum = 0; for(let i=0;i<x.length;i++) sum += x[i]*x[i];
+  const rms = Math.sqrt(sum / x.length), bufDur = x.length / mic.ctx.sampleRate;
+  if(!canCapture()){
+    if(mic.inSpeech || mic.buf.length){ mic.buf = []; mic.pre = []; mic.inSpeech = false; mic.dur = 0; mic.speechDur = 0; S.hearing = false; refreshMood(); }
+    document.documentElement.style.setProperty('--lvl', '0');
+    return;
+  }
+  const thr = Math.max(.02, mic.floor*3.2);
+  const isLoud = rms > thr;
+  if(!mic.inSpeech) mic.floor = clamp(mic.floor*.97 + rms*.03, .003, .06);
+  document.documentElement.style.setProperty('--lvl', clamp(rms/(thr*3), 0, 1).toFixed(2));
+  const copy = new Float32Array(x);
+  const endGap = S.mode==='translate' ? .6 : .95, maxLen = S.mode==='translate' ? 9 : 25;
+  if(!mic.inSpeech){
+    mic.pre.push(copy); if(mic.pre.length > 3) mic.pre.shift();
+    mic.loud = isLoud ? mic.loud + 1 : 0;
+    if(mic.loud >= 2){
+      mic.inSpeech = true; mic.buf = mic.pre.slice(); mic.dur = mic.buf.length*bufDur; mic.speechDur = 0; mic.quiet = 0;
+      S.hearing = true; refreshMood();
+    }
+  }else{
+    mic.buf.push(copy); mic.dur += bufDur;
+    if(isLoud){ mic.quiet = 0; mic.speechDur += bufDur; } else mic.quiet += bufDur;
+    if(mic.quiet >= endGap || mic.dur >= maxLen) endSegment();
+  }
+}
+async function startMic(){
+  const AC = window.AudioContext || window.webkitAudioContext;
+  mic.ctx = new AC();
+  try{ await mic.ctx.resume(); }catch(e){}
+  mic.stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true, autoGainControl:true, channelCount:1}, video:false});
+  const src = mic.ctx.createMediaStreamSource(mic.stream);
+  mic.proc = mic.ctx.createScriptProcessor(4096, 1, 1);
+  mic.proc.onaudioprocess = onAudio;
+  const mute = mic.ctx.createGain(); mute.gain.value = 0;
+  src.connect(mic.proc); mic.proc.connect(mute); mute.connect(mic.ctx.destination);
+}
+
+/* =====================  SOHBET DÖNGÜSÜ  ===================== */
+async function handleTurn(turn){
+  const contents = S.hist.map(h=>({role:h.role, parts:[{text:h.text}]}));
+  const parts = [{inline_data:{mime_type:'audio/wav', data:turn.audio}}];
+  if(turn.image) parts.push({inline_data:{mime_type:'image/jpeg', data:turn.image}});
+  parts.push({text:'Şu anki mod: ' + S.mode + '. Ses kaydı ve kameradan anlık görüntü ekte.'});
+  contents.push({role:'user', parts});
+  const r = await generate(contents);
+  if(r.mode && r.mode !== S.mode){ setMode(r.mode); if(r.mode==='chat') S.queue.length = 0; }
+  if(r.say){
+    S.hist.push({role:'user', text:r.heard || '(ses)'}, {role:'model', text:r.say});
+    S.hist = S.hist.slice(-12);
+    say(r.say);
+  }
+}
+async function pump(){
+  if(S.processing) return;
+  S.processing = true; refreshMood();
+  try{
+    while(S.queue.length){
+      const turn = S.queue.shift();
+      try{ await handleTurn(turn); }
+      catch(e){
+        if(e.message){
+          toast(e.message, 8000);
+          if(!speaking() && (e.code===429 || e.fatal)) say(e.code===429 ? 'Ücretsiz limit doldu, biraz bekleyelim.' : 'Bir sorun var, ekrandaki yazıya bak.');
+        }
+        if(e.fatal) S.queue.length = 0;
+        if(e.fatal && /anahtar/i.test(e.message)) openSettings();
+      }
+    }
+  }finally{
+    S.processing = false; refreshMood();
+  }
+}
+
+/* =====================  BAŞLAT / KONTROLLER  ===================== */
+function unlockTTS(){
+  try{ const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); }catch(e){}
+}
+async function begin(){
+  unlockTTS();
+  $('#start').hidden = true;
+  if(!apiKey()){ openSettings(); }
+  try{
+    await startMic();
+  }catch(e){
+    $('#start').hidden = false;
+    toast('Mikrofon izni verilmedi. Telefon ayarlarından Bip için mikrofona izin ver.', 9000);
+    return;
+  }
+  S.started = true;
+  $('#mic').hidden = false;
+  keepAwake();
+  say('Selam! Ben Bip. Konuş, seni dinliyorum.');
 }
 async function keepAwake(){
   try{
-    if('wakeLock' in navigator && !state.wake){
-      state.wake = await navigator.wakeLock.request('screen');
-      state.wake.addEventListener('release', ()=>{ state.wake = null; });
+    if('wakeLock' in navigator && !S.wake){
+      S.wake = await navigator.wakeLock.request('screen');
+      S.wake.addEventListener('release', ()=>{ S.wake = null; });
     }
   }catch(e){}
 }
-document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) keepAwake(); });
-$('#flip').addEventListener('click', ()=>{ state.facing = state.facing==='environment' ? 'user' : 'environment'; startCam(); });
-
-/* ---------- Sor ---------- */
-function setBusy(b){
-  state.busy = b;
-  $('#send').disabled = b;
-  $('#shoot').disabled = b;
-}
-async function ask(question){
-  question = question.trim();
-  if(!question || state.busy) return;
-  unlockTTS(); stopSpeaking();
-  setBusy(true); robot('thinking');
-  showBubble('Bakıyorum…', 'status', question);
-  try{
-    const img = captureFrame(1024);
-    const contents = state.history.map(h=>({role:h.role, parts:[{text:h.text}]}));
-    contents.push({role:'user', parts:[{inline_data:{mime_type:'image/jpeg', data:img}}, {text:question}]});
-    const ans = await gemini({system:PERSONA, contents});
-    state.history.push({role:'user', text:question}, {role:'model', text:ans});
-    state.history = state.history.slice(-8);
-    showBubble(ans, '', question);
-    await speak(ans);
-  }catch(e){
-    showBubble(e.message, 'error');
-  }finally{
-    setBusy(false); robot(state.live.active ? 'listening' : '');
-  }
-}
-$('#askRow').addEventListener('submit', e=>{
-  e.preventDefault();
-  const v = $('#q').value;
-  $('#q').value = '';
-  $('#q').blur();
-  ask(v);
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden){ keepAwake(); if(mic.ctx && mic.ctx.state==='suspended') mic.ctx.resume().catch(()=>{}); } });
+$('#startBtn').addEventListener('click', begin);
+$('#mic').addEventListener('click', ()=>{
+  S.muted = !S.muted;
+  $('#mic').classList.toggle('muted', S.muted);
+  showSvg($('#slash'), S.muted);
+  if(S.muted){ S.queue.length = 0; S.hearing = false; refreshMood(); }
+  toast(S.muted ? 'Mikrofon kapalı' : 'Dinliyorum', 1800);
 });
+$('#badge').addEventListener('click', ()=>{ setMode('chat'); S.queue.length = 0; stopSpeaking(); toast('Sohbet moduna döndüm', 2200); });
+E.bot.addEventListener('click', ()=>{ if(speaking()){ stopSpeaking(); S.queue.length = 0; } });
 
-function listenOnce(){
-  if(!SR){ showBubble('Bu tarayıcıda sesle sorma çalışmıyor. Soruyu yazabilirsin.', 'error'); return; }
-  unlockTTS();
-  if(state.askRec){ state.askRec.stop(); return; }
-  stopSpeaking();
-  const rec = new SR();
-  rec.lang = 'tr-TR'; rec.interimResults = true; rec.maxAlternatives = 1;
-  let heard = '';
-  rec.onstart = ()=>{ $('#mic').classList.add('on'); robot('listening'); showBubble('Dinliyorum…', 'status'); };
-  rec.onresult = e=>{ heard = Array.from(e.results).map(r=>r[0].transcript).join(' ').trim(); $('#q').value = heard; };
-  rec.onerror = e=>{
-    if(e.error==='not-allowed' || e.error==='service-not-allowed') showBubble('Mikrofon izni verilmedi. Tarayıcı ayarlarından izin ver ya da soruyu yaz.', 'error');
-    else if(e.error==='no-speech') showBubble('Seni duyamadım, tekrar dene.', 'error');
-  };
-  rec.onend = ()=>{
-    state.askRec = null;
-    $('#mic').classList.remove('on');
-    robot('');
-    if(heard){ $('#q').value = ''; ask(heard); }
-  };
-  state.askRec = rec;
-  try{ rec.start(); }catch(e){ state.askRec = null; }
-}
-$('#mic').addEventListener('click', listenOnce);
-
-/* ---------- Yazı çevir ---------- */
-$('#shoot').addEventListener('click', async ()=>{
-  if(state.busy) return;
-  unlockTTS(); stopSpeaking();
-  setBusy(true); robot('thinking');
-  showBubble('Yazıları okuyorum…', 'status');
-  try{
-    const img = captureFrame(1280);
-    const contents = [{role:'user', parts:[{inline_data:{mime_type:'image/jpeg', data:img}}, {text:'Bu görüntüdeki İngilizce yazıları Türkçeye çevir.'}]}];
-    const tr = await gemini({system:TRANSLATE_IMG, contents, temperature:0.2});
-    showBubble(tr);
-    await speak(tr);
-  }catch(e){
-    showBubble(e.message, 'error');
-  }finally{
-    setBusy(false); robot('');
-  }
-});
-
-/* ---------- Canlı dinle ve çevir ---------- */
-function beginRec(){
-  const L = state.live;
-  if(!L.active || L.rec || state.speaking) return;
-  const rec = new SR();
-  rec.lang = 'en-US'; rec.continuous = true; rec.interimResults = true;
-  rec.onresult = e=>{
-    let interim = '';
-    for(let i=e.resultIndex; i<e.results.length; i++){
-      const r = e.results[i];
-      if(r.isFinal){ const t = r[0].transcript.trim(); if(t) L.pending.push(t); }
-      else interim += r[0].transcript;
-    }
-    $('#heard').textContent = interim || (L.pending.length ? L.pending[L.pending.length-1] : $('#heard').textContent);
-    pump();
-  };
-  rec.onerror = e=>{
-    if(e.error==='not-allowed' || e.error==='service-not-allowed') stopLive('Mikrofon izni verilmedi. Tarayıcı ayarlarından izin ver.');
-  };
-  rec.onend = ()=>{
-    if(L.rec === rec) L.rec = null;
-    if(L.active && !state.speaking && !L.processing) setTimeout(beginRec, 150);
-  };
-  L.rec = rec;
-  try{ rec.start(); }catch(e){ L.rec = null; }
-}
-async function pump(){
-  const L = state.live;
-  if(L.processing || !L.pending.length) return;
-  L.processing = true;
-  try{
-    while(L.active && L.pending.length){
-      const eng = L.pending.splice(0).join(' ');
-      try{ if(L.rec) L.rec.stop(); }catch(e){}
-      robot('thinking');
-      const tr = await gemini({system:TRANSLATOR, contents:[{role:'user', parts:[{text:eng}]}], temperature:0.2, maxTokens:700});
-      if(!L.active) break;
-      showBubble(tr, '', eng);
-      await speak(tr);
-    }
-  }catch(e){
-    showBubble(e.message, 'error');
-  }finally{
-    L.processing = false;
-    if(L.active){ robot('listening'); if(!L.rec) beginRec(); }
-  }
-}
-function startLive(){
-  if(!SR){ showBubble('Bu tarayıcıda canlı dinleme çalışmıyor. Android\'de Chrome dene.', 'error'); return; }
-  unlockTTS(); stopSpeaking();
-  const L = state.live;
-  L.active = true; L.pending = [];
-  $('#liveBtn').textContent = 'Durdur';
-  $('#liveBtn').classList.add('stop');
-  $('#heard').textContent = '';
-  robot('listening');
-  showBubble('Dinliyorum. TV sesini duyunca çevireceğim.', 'status');
-  beginRec();
-}
-function stopLive(msg){
-  const L = state.live;
-  L.active = false; L.pending = [];
-  try{ if(L.rec) L.rec.abort(); }catch(e){}
-  L.rec = null;
-  stopSpeaking();
-  $('#liveBtn').textContent = 'Dinlemeyi başlat';
-  $('#liveBtn').classList.remove('stop');
-  $('#heard').textContent = '';
-  robot('');
-  if(msg) showBubble(msg, 'error'); else showBubble(HINTS.live, 'status');
-}
-$('#liveBtn').addEventListener('click', ()=>{ state.live.active ? stopLive() : startLive(); });
-
-/* ---------- Kipler ---------- */
-function setMode(m){
-  if(state.mode==='live' && m!=='live') stopLive();
-  if(state.askRec && m!=='ask'){ try{ state.askRec.abort(); }catch(e){} }
-  state.mode = m;
-  document.querySelectorAll('.chip').forEach(b=>b.classList.toggle('on', b.dataset.mode===m));
-  $('#askRow').hidden = m!=='ask';
-  $('#textRow').hidden = m!=='text';
-  $('#liveRow').hidden = m!=='live';
-  stopSpeaking(); robot('');
-  showBubble(HINTS[m], 'status');
-}
-document.querySelectorAll('.chip').forEach(b=>b.addEventListener('click', ()=>setMode(b.dataset.mode)));
-
-/* ---------- Ayarlar ---------- */
+/* =====================  AYARLAR  ===================== */
 function openSettings(){
   $('#key').value = store.get('bip_key','');
-  $('#model').value = store.get('bip_model','gemini-2.5-flash');
-  $('#voice').checked = voiceOn();
+  $('#model').value = store.get('bip_model2','');
+  $('#testOut').hidden = true;
   $('#settings').hidden = false;
 }
 function closeSettings(){ $('#settings').hidden = true; }
+function saveSettings(){
+  store.set('bip_key', $('#key').value.trim());
+  store.set('bip_model2', $('#model').value.trim());
+  gem.model = null; gem.bad.clear(); gem.noThink.clear(); gem.noSchema = false; gem.cool = 0;
+}
 $('#gear').addEventListener('click', openSettings);
 $('#closeSet').addEventListener('click', closeSettings);
-$('#saveSet').addEventListener('click', ()=>{
-  store.set('bip_key', $('#key').value.trim());
-  store.set('bip_model', $('#model').value.trim() || 'gemini-2.5-flash');
-  store.set('bip_voice', $('#voice').checked ? '1' : '0');
-  if(!$('#voice').checked) stopSpeaking();
-  closeSettings();
-  showBubble('Tamam, ayarlar kaydedildi. Hadi bir şey göster bana!', '');
-});
+$('#saveSet').addEventListener('click', ()=>{ saveSettings(); closeSettings(); toast('Kaydedildi', 2000); });
 $('#settings').addEventListener('click', e=>{ if(e.target.id==='settings') closeSettings(); });
+$('#testBtn').addEventListener('click', async ()=>{
+  saveSettings();
+  const out = $('#testOut'); out.hidden = false; out.textContent = 'Deniyorum…';
+  try{
+    const r = await generate([{role:'user', parts:[{text:'Sadece şu JSON\'u döndür: {"heard":"test","say":"Merhaba, ben Bip!","mode":"chat"}'}]}]);
+    out.textContent = 'Bağlantı tamam. Model: ' + (r.model || '?') + '. Cevap: ' + (r.say || '(boş)');
+  }catch(e){ out.textContent = 'Olmadı: ' + (e.message || 'bilinmeyen hata'); }
+});
 
-/* ---------- Başlangıç ---------- */
-robot('');
+/* =====================  BAŞLANGIÇ  ===================== */
 startCam();
-if(!store.get('bip_key','')){
-  showBubble('Selam, ben Bip! Başlamak için ayarlardan Gemini anahtarını gir.', '');
-  openSettings();
-}else{
-  showBubble('Selam, ben Bip! ' + HINTS.ask, '');
-}
 })();
 </script>
 </body>

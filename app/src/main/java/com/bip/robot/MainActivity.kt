@@ -6,9 +6,6 @@ import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
-import android.speech.RecognitionListener
-import android.speech.RecognizerIntent
-import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.view.WindowManager
@@ -26,7 +23,6 @@ import java.util.Locale
 class MainActivity : Activity() {
 
     private lateinit var webView: WebView
-    private var recognizer: SpeechRecognizer? = null
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var started = false
@@ -112,72 +108,14 @@ class MainActivity : Activity() {
         webView.addJavascriptInterface(Bridge(), "AndroidBridge")
     }
 
-    /* ---------- Konuşma tanıma ---------- */
-
     private fun js(code: String) {
         webView.evaluateJavascript(code, null)
     }
 
-    private fun fireStt(type: String, text: String) {
-        js("window.__stt&&window.__stt(${JSONObject.quote(type)},${JSONObject.quote(text)})")
-    }
-
-    private fun startStt(lang: String) {
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-            fireStt("error", "audio-capture")
-            fireStt("end", "")
-            return
-        }
-        recognizer?.destroy()
-        val r = SpeechRecognizer.createSpeechRecognizer(this)
-        recognizer = r
-        r.setRecognitionListener(object : RecognitionListener {
-            private fun first(b: android.os.Bundle?): String =
-                b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
-
-            override fun onReadyForSpeech(params: Bundle?) = fireStt("start", "")
-            override fun onPartialResults(partialResults: Bundle?) {
-                val t = first(partialResults)
-                if (t.isNotEmpty()) fireStt("partial", t)
-            }
-
-            override fun onResults(results: Bundle?) {
-                val t = first(results)
-                if (t.isNotEmpty()) fireStt("final", t)
-                fireStt("end", "")
-            }
-
-            override fun onError(error: Int) {
-                val code = when (error) {
-                    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "no-speech"
-                    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "not-allowed"
-                    SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "network"
-                    else -> "aborted"
-                }
-                fireStt("error", code)
-                fireStt("end", "")
-            }
-
-            override fun onBeginningOfSpeech() {}
-            override fun onRmsChanged(rmsdB: Float) {}
-            override fun onBufferReceived(buffer: ByteArray?) {}
-            override fun onEndOfSpeech() {}
-            override fun onEvent(eventType: Int, params: Bundle?) {}
-        })
-        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang)
-            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-            putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
-        }
-        r.startListening(intent)
-    }
-
     /* ---------- Sesli okuma ---------- */
 
-    private fun fireTts(type: String, id: String) {
-        js("window.__tts&&window.__tts(${JSONObject.quote(type)},$id)")
+    private fun fireTts(type: String, id: String, a: Int = 0, b: Int = 0) {
+        js("window.__tts&&window.__tts(${JSONObject.quote(type)},$id,$a,$b)")
     }
 
     private fun setupTts() {
@@ -187,6 +125,10 @@ class MainActivity : Activity() {
                 tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                     override fun onStart(utteranceId: String) {
                         runOnUiThread { fireTts("start", utteranceId) }
+                    }
+
+                    override fun onRangeStart(utteranceId: String, start: Int, end: Int, frame: Int) {
+                        runOnUiThread { fireTts("range", utteranceId, start, end) }
                     }
 
                     override fun onDone(utteranceId: String) {
@@ -210,24 +152,6 @@ class MainActivity : Activity() {
 
     inner class Bridge {
         @JavascriptInterface
-        fun startListening(lang: String) {
-            runOnUiThread { startStt(lang) }
-        }
-
-        @JavascriptInterface
-        fun stopListening() {
-            runOnUiThread { recognizer?.stopListening() }
-        }
-
-        @JavascriptInterface
-        fun abortListening() {
-            runOnUiThread {
-                recognizer?.cancel()
-                fireStt("end", "")
-            }
-        }
-
-        @JavascriptInterface
         fun speak(text: String, lang: String, pitch: Double, rate: Double, id: Int) {
             runOnUiThread {
                 val t = tts
@@ -250,10 +174,6 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         super.onPause()
-        if (recognizer != null) {
-            recognizer?.cancel()
-            fireStt("end", "")
-        }
         tts?.stop()
         js("window.speechSynthesis&&speechSynthesis.cancel()")
         webView.onPause()
@@ -265,7 +185,6 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
-        recognizer?.destroy()
         tts?.shutdown()
         webView.destroy()
         super.onDestroy()
