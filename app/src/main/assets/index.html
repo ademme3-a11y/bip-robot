@@ -1,0 +1,628 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#d6f0e3">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Bip</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#1d2b2f; --mint:#d6f0e3; --paper:#fffdf6; --orange:#ff7a3d; --orange-d:#e0592a;
+  --screen:#1b2b34; --glow:#ffe27a; --pink:#ff9fb0; --veil:rgba(12,22,26,.72);
+  --display:'Fredoka','Trebuchet MS',system-ui,sans-serif;
+  --body:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+}
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+html,body{height:100%;background:var(--ink);color:var(--ink);font-family:var(--body);-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+button,input{font:inherit;color:inherit}
+.app{height:100dvh;display:flex;flex-direction:column}
+
+/* Üst yarı: Bip ve konuşma balonu */
+.stage{flex:1 1 50%;min-height:0;background:var(--mint);display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:14px;
+  padding:calc(env(safe-area-inset-top,0px) + 10px) max(12px,env(safe-area-inset-right,0px)) 10px max(12px,env(safe-area-inset-left,0px))}
+.robot{width:clamp(100px,30vw,150px);height:auto;max-height:calc(50dvh - 24px);overflow:visible}
+.bubble{position:relative;background:var(--paper);border:3px solid var(--ink);border-radius:20px;padding:12px 14px;
+  max-height:100%;overflow-y:auto;min-height:66px;display:flex;flex-direction:column;gap:6px}
+.bubble::after{content:"";position:absolute;left:-10px;top:26px;width:15px;height:15px;background:var(--paper);
+  border-left:3px solid var(--ink);border-bottom:3px solid var(--ink);transform:rotate(45deg)}
+#you{font-size:13px;line-height:1.3;opacity:.62}
+#says{font-size:clamp(15px,4.3vw,19px);line-height:1.42;overflow-wrap:anywhere}
+.bubble.status #says{opacity:.65;font-style:italic}
+.bubble.error{background:#fff0e8;border-color:var(--orange-d)}
+.bubble.error::after{background:#fff0e8;border-color:var(--orange-d)}
+
+/* Robot hareketleri */
+.robot .eye,.robot .mouth{transform-box:fill-box;transform-origin:center}
+.robot .eye{animation:blink 4.6s infinite}
+.robot .eyes{transition:transform .25s}
+.robot .light{transition:fill .2s}
+@keyframes blink{0%,91%,100%{transform:scaleY(1)}95%{transform:scaleY(.08)}}
+@keyframes yap{from{transform:scale(.9,1)}to{transform:scale(.8,2.7)}}
+@keyframes bob{from{transform:translateY(0)}to{transform:translateY(-4px)}}
+@keyframes pulse{from{opacity:1}to{opacity:.25}}
+.robot.talking .mouth{animation:yap .26s ease-in-out infinite alternate}
+.robot.talking .body{animation:bob .5s ease-in-out infinite alternate}
+.robot.thinking .eyes{transform:translate(0,-6px)}
+.robot.thinking .light{animation:pulse .45s infinite alternate}
+.robot.listening .ear{fill:var(--glow)}
+.robot.listening .light{animation:pulse .9s infinite alternate}
+@media (prefers-reduced-motion:reduce){.robot .eye,.robot.talking .body,.robot.thinking .light,.robot.listening .light{animation:none}}
+
+/* Alt yarı: kamera */
+.cam{position:relative;flex:1 1 50%;min-height:0;background:#000;overflow:hidden}
+#video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#video.mirror{transform:scaleX(-1)}
+.flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+.flash.go{animation:flash .35s ease-out}
+@keyframes flash{from{opacity:.75}to{opacity:0}}
+.camMsg{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:#fff;font-size:15px;line-height:1.45}
+.top{position:absolute;top:10px;right:max(10px,env(safe-area-inset-right,0px));display:flex;gap:8px}
+.icon{width:42px;height:42px;border-radius:50%;border:0;background:var(--veil);color:#fff;display:grid;place-items:center;cursor:pointer}
+.icon svg{width:22px;height:22px}
+.controls{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;gap:10px;
+  padding:34px max(12px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 12px) max(12px,env(safe-area-inset-left,0px));
+  background:linear-gradient(to bottom,transparent,var(--veil) 42%)}
+.modes{display:flex;gap:6px}
+.chip{flex:1;min-width:0;border:2px solid rgba(255,255,255,.55);background:transparent;color:#fff;border-radius:999px;padding:8px 6px;
+  font-family:var(--display);font-weight:500;font-size:15px;cursor:pointer;white-space:nowrap}
+.chip.on{background:var(--orange);border-color:var(--orange);color:var(--ink)}
+.row{display:flex;gap:8px;align-items:center}
+.row.col{flex-direction:column;align-items:stretch}
+#q{flex:1;min-width:0;height:48px;border-radius:999px;border:0;padding:0 18px;background:var(--paper);font-size:16px}
+#q:focus-visible,button:focus-visible{outline:3px solid var(--glow);outline-offset:2px}
+.round{width:48px;height:48px;flex:none;border-radius:50%;border:0;background:var(--paper);display:grid;place-items:center;cursor:pointer}
+.round svg{width:24px;height:24px}
+.round.go{background:var(--orange)}
+.round.on{background:var(--glow);box-shadow:0 0 0 5px rgba(255,226,122,.4)}
+.big{height:52px;border:0;border-radius:999px;background:var(--orange);color:var(--ink);font-family:var(--display);font-weight:600;font-size:18px;cursor:pointer;padding:0 20px}
+.big.stop{background:var(--paper)}
+button:disabled{opacity:.5;cursor:default}
+.heard{min-height:20px;color:#fff;font-size:14px;line-height:1.35;text-align:center;opacity:.9;overflow-wrap:anywhere}
+
+/* Ayarlar */
+.sheet{position:fixed;inset:0;z-index:5;display:grid;place-items:end center;background:rgba(12,22,26,.6)}
+.panel{width:min(520px,100%);background:var(--paper);border-radius:22px 22px 0 0;padding:20px max(18px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 18px) max(18px,env(safe-area-inset-left,0px));
+  display:flex;flex-direction:column;gap:14px;max-height:92dvh;overflow-y:auto}
+.panel h2{font-family:var(--display);font-weight:600;font-size:22px}
+.panel label{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600}
+.panel input[type=password],.panel input[type=text]{height:46px;border-radius:12px;border:2px solid var(--ink);padding:0 12px;font-size:16px;background:#fff}
+.panel .check{flex-direction:row;align-items:center;gap:10px}
+.panel .check input{width:22px;height:22px;accent-color:var(--orange-d)}
+.panel p{font-size:14px;line-height:1.5}
+.panel a{color:var(--orange-d);font-weight:600}
+.panel .btns{display:flex;gap:10px}
+.panel .btns button{flex:1}
+</style>
+</head>
+<body>
+<main class="app">
+  <section class="stage">
+    <svg id="robot" class="robot" viewBox="0 0 200 230" aria-hidden="true">
+      <g class="body">
+        <line x1="100" y1="22" x2="100" y2="50" stroke="#1d2b2f" stroke-width="5" stroke-linecap="round"/>
+        <circle class="light" cx="100" cy="15" r="9" fill="#ffe27a" stroke="#1d2b2f" stroke-width="4"/>
+        <circle class="ear" cx="33" cy="98" r="13" fill="#e0592a" stroke="#1d2b2f" stroke-width="4"/>
+        <circle class="ear" cx="167" cy="98" r="13" fill="#e0592a" stroke="#1d2b2f" stroke-width="4"/>
+        <rect x="42" y="48" width="116" height="104" rx="30" fill="#ff7a3d" stroke="#1d2b2f" stroke-width="5"/>
+        <rect x="56" y="64" width="88" height="66" rx="20" fill="#1b2b34"/>
+        <g class="eyes">
+          <rect class="eye" x="72" y="80" width="19" height="26" rx="9" fill="#ffe27a"/>
+          <rect class="eye" x="109" y="80" width="19" height="26" rx="9" fill="#ffe27a"/>
+        </g>
+        <rect class="mouth" x="86" y="113" width="28" height="7" rx="3.5" fill="#ffe27a"/>
+        <circle cx="68" cy="117" r="5" fill="#ff9fb0" opacity=".75"/>
+        <circle cx="132" cy="117" r="5" fill="#ff9fb0" opacity=".75"/>
+        <rect x="76" y="152" width="48" height="14" rx="4" fill="#1d2b2f"/>
+        <rect x="28" y="172" width="20" height="38" rx="10" fill="#e0592a" stroke="#1d2b2f" stroke-width="4"/>
+        <rect x="152" y="172" width="20" height="38" rx="10" fill="#e0592a" stroke="#1d2b2f" stroke-width="4"/>
+        <rect x="52" y="164" width="96" height="58" rx="22" fill="#ff7a3d" stroke="#1d2b2f" stroke-width="5"/>
+        <circle cx="100" cy="193" r="11" fill="#ffe27a" stroke="#1d2b2f" stroke-width="4"/>
+      </g>
+    </svg>
+    <div id="bubble" class="bubble status" aria-live="polite">
+      <div id="you" hidden></div>
+      <div id="says">Selam, ben Bip!</div>
+    </div>
+  </section>
+
+  <section class="cam">
+    <video id="video" playsinline muted autoplay></video>
+    <div id="flash" class="flash"></div>
+    <div id="camMsg" class="camMsg">Kamera açılıyor…</div>
+    <div class="top">
+      <button id="flip" class="icon" type="button" aria-label="Kamerayı çevir">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/></svg>
+      </button>
+      <button id="gear" class="icon" type="button" aria-label="Ayarlar">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      </button>
+    </div>
+
+    <div class="controls">
+      <div class="modes">
+        <button class="chip on" type="button" data-mode="ask">Sor</button>
+        <button class="chip" type="button" data-mode="text">Yazı çevir</button>
+        <button class="chip" type="button" data-mode="live">Canlı dinle</button>
+      </div>
+      <form id="askRow" class="row">
+        <input id="q" type="text" placeholder="Kameradakini sor…" autocomplete="off" enterkeyhint="send">
+        <button id="mic" class="round" type="button" aria-label="Sesle sor">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#1d2b2f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v4"/></svg>
+        </button>
+        <button id="send" class="round go" type="submit" aria-label="Gönder">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#1d2b2f" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg>
+        </button>
+      </form>
+      <div id="textRow" class="row" hidden>
+        <button id="shoot" class="big" type="button" style="flex:1">Ekrandaki yazıyı çevir</button>
+      </div>
+      <div id="liveRow" class="row col" hidden>
+        <div id="heard" class="heard"></div>
+        <button id="liveBtn" class="big" type="button">Dinlemeyi başlat</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="settings" class="sheet" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="stitle">
+    <h2 id="stitle">Ayarlar</h2>
+    <p>Bip, Google Gemini ile çalışır. Ücretsiz anahtarı <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> adresinden alabilirsin. Anahtar yalnızca bu telefonda saklanır.</p>
+    <label>Gemini API anahtarı
+      <input id="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false">
+    </label>
+    <label>Model
+      <input id="model" type="text" list="models" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <datalist id="models"><option value="gemini-2.5-flash"><option value="gemini-2.5-flash-lite"></datalist>
+    </label>
+    <label class="check"><input id="voice" type="checkbox"> Cevapları sesli oku</label>
+    <div class="btns">
+      <button id="saveSet" class="big" type="button">Kaydet</button>
+      <button id="closeSet" class="big stop" type="button">Kapat</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* Android uygulaması: WebView konuşma tanıma ve sesli okumayı desteklemez, yerel köprüye bağlanır. */
+(function(){
+  if(!window.AndroidBridge) return;
+  const B = window.AndroidBridge;
+  let current = null;
+  class NativeRecognition{
+    constructor(){
+      this.lang='tr-TR'; this.continuous=false; this.interimResults=false; this.maxAlternatives=1;
+      this.onstart=null; this.onresult=null; this.onerror=null; this.onend=null; this._on=false;
+    }
+    start(){ if(this._on) throw new Error('InvalidStateError'); this._on=true; current=this; B.startListening(this.lang); }
+    stop(){ if(this._on) B.stopListening(); }
+    abort(){ if(this._on) B.abortListening(); }
+  }
+  window.SpeechRecognition = NativeRecognition;
+  window.webkitSpeechRecognition = NativeRecognition;
+  window.__stt = function(type, text){
+    const r = current; if(!r) return;
+    const call = (fn, ev)=>{ try{ if(fn) fn(ev); }catch(e){} };
+    if(type==='start') call(r.onstart, {});
+    else if(type==='partial' || type==='final'){
+      const item = [{transcript:text, confidence:1}];
+      item.isFinal = (type==='final');
+      call(r.onresult, {resultIndex:0, results:[item]});
+    }
+    else if(type==='error') call(r.onerror, {error:text});
+    else if(type==='end'){ r._on=false; current=null; call(r.onend, {}); }
+  };
+
+  const utts = new Map(); let seq = 0;
+  class NativeUtterance{
+    constructor(t){
+      this.text=t||''; this.lang='tr-TR'; this.pitch=1; this.rate=1; this.volume=1; this.voice=null;
+      this.onstart=null; this.onend=null; this.onerror=null;
+    }
+  }
+  const synth = {
+    onvoiceschanged:null,
+    getVoices(){ return []; },
+    speak(u){
+      if(!String(u.text).trim() || u.volume===0) return;
+      const id = ++seq; utts.set(id, u);
+      B.speak(u.text, u.lang||'tr-TR', u.pitch||1, u.rate||1, id);
+    },
+    cancel(){
+      B.stopSpeak();
+      const list = Array.from(utts.values()); utts.clear();
+      list.forEach(u=>{ try{ if(u.onerror) u.onerror({error:'canceled'}); }catch(e){} });
+    }
+  };
+  Object.defineProperty(window, 'SpeechSynthesisUtterance', {value:NativeUtterance, configurable:true, writable:true});
+  Object.defineProperty(window, 'speechSynthesis', {value:synth, configurable:true});
+  window.__tts = function(type, id){
+    const u = utts.get(id); if(!u) return;
+    try{
+      if(type==='start'){ if(u.onstart) u.onstart({}); }
+      else{ utts.delete(id); const fn = (type==='end') ? u.onend : u.onerror; if(fn) fn({}); }
+    }catch(e){}
+  };
+})();
+(function(){
+'use strict';
+const $ = s => document.querySelector(s);
+const store = {
+  get(k,d){ try{ const v=localStorage.getItem(k); return v===null?d:v; }catch(e){ return d; } },
+  set(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+};
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+const PERSONA =
+  'Sen Bip adında komik, sevimli bir robotsun ve Türkçe konuşursun. Kullanıcı telefon kamerasından bir görüntü gönderir ve ona dair soru sorar. ' +
+  'Görüntüye bakarak cevap ver. Cevabın en fazla üç kısa cümle olsun, çünkü sesli okunacak. Emoji, markdown, madde işareti kullanma. ' +
+  'Hafif bir espri yapabilirsin ama bilgi doğru olsun. Görüntüde göremediğin bir şeyi uydurma, göremiyorsan komik bir şekilde söyle.';
+const TRANSLATE_IMG =
+  'Sen bir çevirmensin. Görüntüdeki İngilizce yazıları (haber altyazısı, ekran başlığı, alt bant, tabela) bul ve akıcı, doğal Türkçeye çevir. ' +
+  'Sadece çeviriyi yaz. Sesli okunacak: açıklama, tırnak, emoji ve markdown ekleme. ' +
+  'Okunabilir İngilizce yazı yoksa sadece şunu söyle: Okunacak yazı göremedim, kamerayı biraz yaklaştır.';
+const TRANSLATOR =
+  'Sen bir çevirmensin. Verilen İngilizce haber konuşmasını akıcı, doğal Türkçeye çevir. Sadece çeviriyi yaz; açıklama, tırnak, emoji ekleme. ' +
+  'Metin konuşma tanımadan geldiği için hata içerebilir, bağlama göre düzelterek çevir.';
+const HINTS = {
+  ask: 'Kamerayı bir şeye tut, sonra bana sor.',
+  text: 'TV\'deki İngilizce yazıyı kadraja al ve butona bas. Türkçesini okurum.',
+  live: 'Başlat\'a bas ve telefonu TV\'ye yaklaştır. İngilizceyi Türkçe okurum.'
+};
+
+const state = {
+  mode:'ask', facing:'environment', stream:null, busy:false, speaking:false,
+  history:[], askRec:null, wake:null,
+  live:{active:false, rec:null, pending:[], processing:false}
+};
+
+/* ---------- Robot ve balon ---------- */
+const robotEl = $('#robot');
+function robot(mode){ robotEl.setAttribute('class','robot' + (mode?' '+mode:'')); }
+function showBubble(text, kind, you){
+  $('#says').textContent = text;
+  $('#bubble').className = 'bubble' + (kind?' '+kind:'');
+  const y = $('#you');
+  y.textContent = you || '';
+  y.hidden = !you;
+  $('#bubble').scrollTop = 0;
+}
+
+/* ---------- Ses çıkışı ---------- */
+let trVoice = null, unlocked = false, speakToken = 0;
+function pickVoice(){
+  if(!('speechSynthesis' in window)) return;
+  const vs = speechSynthesis.getVoices();
+  trVoice = vs.find(v=>/^tr/i.test(v.lang)) || null;
+}
+if('speechSynthesis' in window){ pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+function voiceOn(){ return store.get('bip_voice','1')==='1'; }
+function unlockTTS(){
+  if(unlocked || !('speechSynthesis' in window)) return;
+  unlocked = true;
+  try{ const u=new SpeechSynthesisUtterance(' '); u.volume=0; speechSynthesis.speak(u); }catch(e){}
+}
+function stopSpeaking(){
+  speakToken++;
+  state.speaking = false;
+  if('speechSynthesis' in window) speechSynthesis.cancel();
+}
+function speak(text){
+  return new Promise(resolve=>{
+    if(!voiceOn() || !('speechSynthesis' in window)){ resolve(); return; }
+    speechSynthesis.cancel();
+    const mine = ++speakToken;
+    const parts = (text.match(/[^.!?…\n]+[.!?…]*/g) || [text]).map(s=>s.trim()).filter(Boolean);
+    let i = 0;
+    const next = ()=>{
+      if(mine !== speakToken){ resolve(); return; }
+      if(i >= parts.length){
+        state.speaking = false;
+        robot(state.live.active ? 'listening' : '');
+        resolve(); return;
+      }
+      const u = new SpeechSynthesisUtterance(parts[i++]);
+      u.lang = 'tr-TR';
+      if(trVoice) u.voice = trVoice;
+      u.pitch = 1.2; u.rate = 1.05;
+      u.onstart = ()=>{ state.speaking = true; robot('talking'); };
+      u.onend = next; u.onerror = next;
+      speechSynthesis.speak(u);
+    };
+    next();
+  });
+}
+
+/* ---------- Gemini ---------- */
+async function gemini({system, contents, maxTokens=1024, temperature=0.9}){
+  const key = store.get('bip_key','').trim();
+  if(!key){ openSettings(); throw new Error('Önce ayarlardan Gemini API anahtarını gir.'); }
+  const model = store.get('bip_model','gemini-2.5-flash').trim() || 'gemini-2.5-flash';
+  const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent';
+  const ctl = new AbortController();
+  const timer = setTimeout(()=>ctl.abort(), 30000);
+  let res;
+  try{
+    res = await fetch(url, {
+      method:'POST', signal:ctl.signal,
+      headers:{'Content-Type':'application/json','x-goog-api-key':key},
+      body:JSON.stringify({
+        systemInstruction:{parts:[{text:system}]},
+        contents,
+        generationConfig:{temperature, maxOutputTokens:maxTokens}
+      })
+    });
+  }catch(e){
+    throw new Error(e.name==='AbortError' ? 'Cevap çok gecikti, tekrar dene.' : 'İnternete bağlanamadım.');
+  }finally{ clearTimeout(timer); }
+  if(!res.ok){
+    let msg = '';
+    try{ const j = await res.json(); msg = (j.error && j.error.message) || ''; }catch(e){}
+    if(res.status===429) throw new Error('Ücretsiz kullanım limiti doldu. Bir dakika bekleyip tekrar dene.');
+    if(res.status===400 && /api key/i.test(msg)) throw new Error('API anahtarı geçersiz görünüyor. Ayarlardan kontrol et.');
+    if(res.status===403) throw new Error('Bu anahtarla erişim reddedildi. Anahtarı ve ülke desteğini kontrol et.');
+    if(res.status===404) throw new Error('Bu model adı bulunamadı. Ayarlardan modeli gemini-2.5-flash yap.');
+    throw new Error('Gemini hatası (' + res.status + '). ' + msg.slice(0,120));
+  }
+  const data = await res.json();
+  const cand = data.candidates && data.candidates[0];
+  const text = ((cand && cand.content && cand.content.parts) || []).map(p=>p.text||'').join('').trim();
+  if(!text){
+    const why = (data.promptFeedback && data.promptFeedback.blockReason) || (cand && cand.finishReason) || '';
+    throw new Error('Cevap boş geldi' + (why ? ' (' + why + ')' : '') + '. Tekrar dene.');
+  }
+  return text;
+}
+
+/* ---------- Kamera ---------- */
+const video = $('#video');
+function captureFrame(max){
+  if(!video.videoWidth) throw new Error('Kamera henüz hazır değil.');
+  const s = Math.min(1, max / Math.max(video.videoWidth, video.videoHeight));
+  const c = document.createElement('canvas');
+  c.width = Math.round(video.videoWidth * s);
+  c.height = Math.round(video.videoHeight * s);
+  c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
+  const f = $('#flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
+  return c.toDataURL('image/jpeg', 0.75).split(',')[1];
+}
+async function startCam(){
+  if(state.stream){ state.stream.getTracks().forEach(t=>t.stop()); state.stream=null; }
+  const msg = $('#camMsg');
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    msg.hidden = false;
+    msg.textContent = 'Bu sayfa kamerayı kullanamıyor. Sayfayı https:// adresiyle aç.';
+    return;
+  }
+  try{
+    state.stream = await navigator.mediaDevices.getUserMedia({
+      video:{facingMode:{ideal:state.facing}, width:{ideal:1280}, height:{ideal:720}}, audio:false
+    });
+    video.srcObject = state.stream;
+    video.classList.toggle('mirror', state.facing==='user');
+    await video.play();
+    msg.hidden = true;
+    keepAwake();
+  }catch(e){
+    msg.hidden = false;
+    msg.textContent = window.isSecureContext
+      ? 'Kamera izni verilmedi. Tarayıcı ayarlarından bu site için kameraya izin ver.'
+      : 'Kamera için sayfa https:// ile açılmalı.';
+  }
+}
+async function keepAwake(){
+  try{
+    if('wakeLock' in navigator && !state.wake){
+      state.wake = await navigator.wakeLock.request('screen');
+      state.wake.addEventListener('release', ()=>{ state.wake = null; });
+    }
+  }catch(e){}
+}
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) keepAwake(); });
+$('#flip').addEventListener('click', ()=>{ state.facing = state.facing==='environment' ? 'user' : 'environment'; startCam(); });
+
+/* ---------- Sor ---------- */
+function setBusy(b){
+  state.busy = b;
+  $('#send').disabled = b;
+  $('#shoot').disabled = b;
+}
+async function ask(question){
+  question = question.trim();
+  if(!question || state.busy) return;
+  unlockTTS(); stopSpeaking();
+  setBusy(true); robot('thinking');
+  showBubble('Bakıyorum…', 'status', question);
+  try{
+    const img = captureFrame(1024);
+    const contents = state.history.map(h=>({role:h.role, parts:[{text:h.text}]}));
+    contents.push({role:'user', parts:[{inline_data:{mime_type:'image/jpeg', data:img}}, {text:question}]});
+    const ans = await gemini({system:PERSONA, contents});
+    state.history.push({role:'user', text:question}, {role:'model', text:ans});
+    state.history = state.history.slice(-8);
+    showBubble(ans, '', question);
+    await speak(ans);
+  }catch(e){
+    showBubble(e.message, 'error');
+  }finally{
+    setBusy(false); robot(state.live.active ? 'listening' : '');
+  }
+}
+$('#askRow').addEventListener('submit', e=>{
+  e.preventDefault();
+  const v = $('#q').value;
+  $('#q').value = '';
+  $('#q').blur();
+  ask(v);
+});
+
+function listenOnce(){
+  if(!SR){ showBubble('Bu tarayıcıda sesle sorma çalışmıyor. Soruyu yazabilirsin.', 'error'); return; }
+  unlockTTS();
+  if(state.askRec){ state.askRec.stop(); return; }
+  stopSpeaking();
+  const rec = new SR();
+  rec.lang = 'tr-TR'; rec.interimResults = true; rec.maxAlternatives = 1;
+  let heard = '';
+  rec.onstart = ()=>{ $('#mic').classList.add('on'); robot('listening'); showBubble('Dinliyorum…', 'status'); };
+  rec.onresult = e=>{ heard = Array.from(e.results).map(r=>r[0].transcript).join(' ').trim(); $('#q').value = heard; };
+  rec.onerror = e=>{
+    if(e.error==='not-allowed' || e.error==='service-not-allowed') showBubble('Mikrofon izni verilmedi. Tarayıcı ayarlarından izin ver ya da soruyu yaz.', 'error');
+    else if(e.error==='no-speech') showBubble('Seni duyamadım, tekrar dene.', 'error');
+  };
+  rec.onend = ()=>{
+    state.askRec = null;
+    $('#mic').classList.remove('on');
+    robot('');
+    if(heard){ $('#q').value = ''; ask(heard); }
+  };
+  state.askRec = rec;
+  try{ rec.start(); }catch(e){ state.askRec = null; }
+}
+$('#mic').addEventListener('click', listenOnce);
+
+/* ---------- Yazı çevir ---------- */
+$('#shoot').addEventListener('click', async ()=>{
+  if(state.busy) return;
+  unlockTTS(); stopSpeaking();
+  setBusy(true); robot('thinking');
+  showBubble('Yazıları okuyorum…', 'status');
+  try{
+    const img = captureFrame(1280);
+    const contents = [{role:'user', parts:[{inline_data:{mime_type:'image/jpeg', data:img}}, {text:'Bu görüntüdeki İngilizce yazıları Türkçeye çevir.'}]}];
+    const tr = await gemini({system:TRANSLATE_IMG, contents, temperature:0.2});
+    showBubble(tr);
+    await speak(tr);
+  }catch(e){
+    showBubble(e.message, 'error');
+  }finally{
+    setBusy(false); robot('');
+  }
+});
+
+/* ---------- Canlı dinle ve çevir ---------- */
+function beginRec(){
+  const L = state.live;
+  if(!L.active || L.rec || state.speaking) return;
+  const rec = new SR();
+  rec.lang = 'en-US'; rec.continuous = true; rec.interimResults = true;
+  rec.onresult = e=>{
+    let interim = '';
+    for(let i=e.resultIndex; i<e.results.length; i++){
+      const r = e.results[i];
+      if(r.isFinal){ const t = r[0].transcript.trim(); if(t) L.pending.push(t); }
+      else interim += r[0].transcript;
+    }
+    $('#heard').textContent = interim || (L.pending.length ? L.pending[L.pending.length-1] : $('#heard').textContent);
+    pump();
+  };
+  rec.onerror = e=>{
+    if(e.error==='not-allowed' || e.error==='service-not-allowed') stopLive('Mikrofon izni verilmedi. Tarayıcı ayarlarından izin ver.');
+  };
+  rec.onend = ()=>{
+    if(L.rec === rec) L.rec = null;
+    if(L.active && !state.speaking && !L.processing) setTimeout(beginRec, 150);
+  };
+  L.rec = rec;
+  try{ rec.start(); }catch(e){ L.rec = null; }
+}
+async function pump(){
+  const L = state.live;
+  if(L.processing || !L.pending.length) return;
+  L.processing = true;
+  try{
+    while(L.active && L.pending.length){
+      const eng = L.pending.splice(0).join(' ');
+      try{ if(L.rec) L.rec.stop(); }catch(e){}
+      robot('thinking');
+      const tr = await gemini({system:TRANSLATOR, contents:[{role:'user', parts:[{text:eng}]}], temperature:0.2, maxTokens:700});
+      if(!L.active) break;
+      showBubble(tr, '', eng);
+      await speak(tr);
+    }
+  }catch(e){
+    showBubble(e.message, 'error');
+  }finally{
+    L.processing = false;
+    if(L.active){ robot('listening'); if(!L.rec) beginRec(); }
+  }
+}
+function startLive(){
+  if(!SR){ showBubble('Bu tarayıcıda canlı dinleme çalışmıyor. Android\'de Chrome dene.', 'error'); return; }
+  unlockTTS(); stopSpeaking();
+  const L = state.live;
+  L.active = true; L.pending = [];
+  $('#liveBtn').textContent = 'Durdur';
+  $('#liveBtn').classList.add('stop');
+  $('#heard').textContent = '';
+  robot('listening');
+  showBubble('Dinliyorum. TV sesini duyunca çevireceğim.', 'status');
+  beginRec();
+}
+function stopLive(msg){
+  const L = state.live;
+  L.active = false; L.pending = [];
+  try{ if(L.rec) L.rec.abort(); }catch(e){}
+  L.rec = null;
+  stopSpeaking();
+  $('#liveBtn').textContent = 'Dinlemeyi başlat';
+  $('#liveBtn').classList.remove('stop');
+  $('#heard').textContent = '';
+  robot('');
+  if(msg) showBubble(msg, 'error'); else showBubble(HINTS.live, 'status');
+}
+$('#liveBtn').addEventListener('click', ()=>{ state.live.active ? stopLive() : startLive(); });
+
+/* ---------- Kipler ---------- */
+function setMode(m){
+  if(state.mode==='live' && m!=='live') stopLive();
+  if(state.askRec && m!=='ask'){ try{ state.askRec.abort(); }catch(e){} }
+  state.mode = m;
+  document.querySelectorAll('.chip').forEach(b=>b.classList.toggle('on', b.dataset.mode===m));
+  $('#askRow').hidden = m!=='ask';
+  $('#textRow').hidden = m!=='text';
+  $('#liveRow').hidden = m!=='live';
+  stopSpeaking(); robot('');
+  showBubble(HINTS[m], 'status');
+}
+document.querySelectorAll('.chip').forEach(b=>b.addEventListener('click', ()=>setMode(b.dataset.mode)));
+
+/* ---------- Ayarlar ---------- */
+function openSettings(){
+  $('#key').value = store.get('bip_key','');
+  $('#model').value = store.get('bip_model','gemini-2.5-flash');
+  $('#voice').checked = voiceOn();
+  $('#settings').hidden = false;
+}
+function closeSettings(){ $('#settings').hidden = true; }
+$('#gear').addEventListener('click', openSettings);
+$('#closeSet').addEventListener('click', closeSettings);
+$('#saveSet').addEventListener('click', ()=>{
+  store.set('bip_key', $('#key').value.trim());
+  store.set('bip_model', $('#model').value.trim() || 'gemini-2.5-flash');
+  store.set('bip_voice', $('#voice').checked ? '1' : '0');
+  if(!$('#voice').checked) stopSpeaking();
+  closeSettings();
+  showBubble('Tamam, ayarlar kaydedildi. Hadi bir şey göster bana!', '');
+});
+$('#settings').addEventListener('click', e=>{ if(e.target.id==='settings') closeSettings(); });
+
+/* ---------- Başlangıç ---------- */
+robot('');
+startCam();
+if(!store.get('bip_key','')){
+  showBubble('Selam, ben Bip! Başlamak için ayarlardan Gemini anahtarını gir.', '');
+  openSettings();
+}else{
+  showBubble('Selam, ben Bip! ' + HINTS.ask, '');
+}
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,41 @@
+name: APK derle
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: APK derle
+        run: gradle assembleDebug --no-daemon --stacktrace
+
+      - name: APK dosyasını yükle
+        uses: actions/upload-artifact@v4
+        with:
+          name: bip-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+
+      - name: İndirme sayfasını güncelle (Releases > en-son)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk Bip.apk
+          gh release delete en-son --cleanup-tag -y || true
+          gh release create en-son Bip.apk --title "Bip (en son sürüm)" --notes "Telefondan Bip.apk dosyasını indirip kur." --target "$GITHUB_SHA"
