@@ -360,7 +360,7 @@ const SYSTEM =
 'say: Bip\'in sesli söyleyeceği cümle. Boş bırakırsan susar.\n' +
 'mode: Bundan sonraki mod.\n\n' +
 'KURALLAR:\n' +
-'1) chat modunda: Kullanıcı Türkçe konuşup sana bir şey söylüyor ya da soruyorsa (who="user"), MUTLAKA cevap ver, say boş olamaz. Sohbete uygun, en fazla 2-3 kısa cümleyle cevap ver. Ne dediğini tam anlamadıysan kibarca tekrar iste. Konu kameradaki görüntüyle ilgiliyse görüntüye bak ve gördüğünü kullan. Göremediğin bir şeyi uydurma. Hafif espri yapabilirsin ama bilgi doğru olsun.\n' +
+'1) chat modunda: Kullanıcı Türkçe konuşup sana bir şey söylüyor ya da soruyorsa (who="user"), MUTLAKA cevap ver, say boş olamaz. Sohbete uygun, en fazla 2 kısa cümleyle (toplam 25 kelimeyi geçmesin) cevap ver. Ne dediğini tam anlamadıysan kibarca tekrar iste. Konu kameradaki görüntüyle ilgiliyse görüntüye bak ve gördüğünü kullan. Göremediğin bir şeyi uydurma. Hafif espri yapabilirsin ama bilgi doğru olsun.\n' +
 '2) chat modunda kayıtta sadece gürültü ya da sana yönelik olmayan TV konuşması varsa (who="noise" ya da "tv"), say boş olsun.\n' +
 '3) Kullanıcı TV\'deki ya da duyulan konuşmayı çevirmeni isterse ("TV\'yi çevir", "tercüme et", "ne diyorlar", "haberleri çevir" gibi) mode="translate" yap ve say alanına çok kısa bir onay yaz ("Tamam, çeviriyorum.").\n' +
 '4) translate modunda: Kayıttaki İngilizce konuşmayı sadık ve akıcı bir günlük Türkçeye çevirip say alanına yaz. Yorum, açıklama, "diyor ki" gibi giriş ekleme, sadece çeviri. Kayıttaki konuşma Türkçeyse ve Bip\'in kendi sesine ya da gürültüye benziyorsa say boş olsun.\n' +
@@ -369,7 +369,7 @@ const SYSTEM =
 '7) Emoji, markdown, madde işareti, parantez kullanma. Sayıları ve kısaltmaları sesli okunacak şekilde yaz.';
 
 /* =====================  GEMINI  ===================== */
-const PREFERRED = ['gemini-3.8-flash','gemini-3.6-flash','gemini-3.5-flash-lite','gemini-3.1-flash-lite','gemini-2.5-flash','gemini-2.5-flash-lite'];
+const PREFERRED = ['gemini-3.5-flash-lite','gemini-3.1-flash-lite','gemini-3.6-flash','gemini-3.8-flash','gemini-2.5-flash-lite','gemini-2.5-flash'];
 const API = 'https://generativelanguage.googleapis.com/v1beta/';
 const gem = { model:null, list:null, bad:new Set(), badUntil:new Map(), noThink:new Set(), noSchema:false, cool:0 };
 const isBad = m => gem.bad.has(m) || (gem.badUntil.get(m) || 0) > Date.now();
@@ -429,7 +429,7 @@ async function generate(contents, retry, tries){
   if(!apiKey()) throw fail('Önce ayarlardan Gemini API anahtarını gir.', true);
   if(Date.now() < gem.cool) throw fail('', false);
   const model = await pickModel();
-  const cfg = {responseMimeType:'application/json', maxOutputTokens:700};
+  const cfg = {responseMimeType:'application/json', maxOutputTokens:350};
   if(!gem.noSchema){
     cfg.responseSchema = {type:'OBJECT', properties:{heard:{type:'STRING'}, who:{type:'STRING', enum:['user','tv','noise']}, say:{type:'STRING'}, mode:{type:'STRING', enum:['chat','translate']}}, required:['heard','who','say','mode']};
   }
@@ -685,7 +685,7 @@ const voice = {
   ok:true, model:null, variant:0, queue:[], playing:false, active:false, dev:false, src:null, driving:false,
   analyser:null, td:null, fd:null, cool:0, fails:0, rms:0, lastOn:0
 };
-const TTS_PREF = ['gemini-3.8-flash-tts','gemini-3.8-flash-lite-tts','gemini-3.1-flash-tts-preview','gemini-2.5-flash-preview-tts'];
+const TTS_PREF = ['gemini-3.8-flash-lite-tts','gemini-3.8-flash-tts','gemini-3.1-flash-tts-preview','gemini-2.5-flash-preview-tts'];
 function speaking(){ return voice.queue.length > 0 || voice.active; }
 function talkingNow(){ return voice.driving || voice.dev; }
 function cloudVoiceOn(){ return store.get('bip_cloudvoice','1') === '1' && voice.ok && !!mic.ctx && Date.now() >= voice.cool && !!apiKey(); }
@@ -797,6 +797,7 @@ async function drain(){
       const it = voice.queue.shift();
       voice.active = true;
       if(!it.cancelled){
+        showTiming(it.meta);
         try{
           if(it.state === 'ready') await playBuffer(it.buf);
           else { voice.dev = true; refreshMood(); await sayDevice(it.text); }
@@ -808,17 +809,31 @@ async function drain(){
     }
   }finally{ voice.playing = false; }
 }
+function splitSpeech(text){
+  const raw = (text.match(/[^.!?…\n]+[.!?…]*/g) || [text]).map(x=>x.trim()).filter(Boolean);
+  const out = [];
+  raw.forEach(p=>{ if(out.length && out[out.length-1].length < 28) out[out.length-1] += ' ' + p; else out.push(p); });
+  return out;
+}
+function showTiming(meta){
+  if(!meta || store.get('bip_showheard','1') !== '1') return;
+  const sec = ((performance.now() - meta.t0) / 1000).toFixed(1);
+  const llm = (meta.llmMs / 1000).toFixed(1);
+  toast((meta.heard ? 'Duydum: ' + meta.heard + ' · ' : '') + 'toplam ' + sec + ' sn (Gemini ' + llm + ' sn)', 5000);
+}
 function say(text, opts){
   if(!text) return;
-  const it = {text:text, state:'loading', buf:null, cancelled:false};
-  voice.queue.push(it);
-  if((opts && opts.device) || !cloudVoiceOn()){ it.state = 'device'; }
-  else{
-    fetchSpeech(text)
+  const device = (opts && opts.device) || !cloudVoiceOn();
+  const parts = device ? [text] : splitSpeech(text);
+  parts.forEach((p, idx)=>{
+    const it = {text:p, state:'loading', buf:null, cancelled:false, meta:(idx === 0 && opts) ? opts.meta : null};
+    voice.queue.push(it);
+    if(device){ it.state = 'device'; return; }
+    fetchSpeech(p)
       .then(b=>{ it.buf = b; it.state = 'ready'; voice.fails = 0; })
       .catch(onVoiceError)
       .then(()=>{ if(it.state === 'loading') it.state = 'device'; drain(); });
-  }
+  });
   refreshMood();
   drain();
 }
@@ -849,7 +864,7 @@ function snapshot(max){
   const c = document.createElement('canvas');
   c.width = Math.round(video.videoWidth*s); c.height = Math.round(video.videoHeight*s);
   c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
-  return c.toDataURL('image/jpeg', .6).split(',')[1];
+  return c.toDataURL('image/jpeg', .55).split(',')[1];
 }
 async function startCam(){
   if(S.stream){ S.stream.getTracks().forEach(t=>t.stop()); S.stream = null; }
@@ -904,7 +919,7 @@ function endSegment(){
   S.hearing = false; refreshMood();
   if(!enough || !chunks.length) return;
   const audio = toWavBase64(chunks, mic.ctx.sampleRate);
-  const turn = {audio, image:snapshot(640)};
+  const turn = {audio, image:snapshot(512), t0:performance.now()};
   S.queue.push(turn);
   while(S.queue.length > (S.mode==='translate' ? 3 : 1)) S.queue.shift();
   pump();
@@ -923,7 +938,7 @@ function onAudio(e){
   if(!mic.inSpeech) mic.floor = clamp(mic.floor*.97 + rms*.03, .003, .06);
   document.documentElement.style.setProperty('--lvl', clamp(rms/(thr*3), 0, 1).toFixed(2));
   const copy = new Float32Array(x);
-  const endGap = S.mode==='translate' ? .6 : .95, maxLen = S.mode==='translate' ? 9 : 25;
+  const endGap = S.mode==='translate' ? .6 : .7, maxLen = S.mode==='translate' ? 9 : 25;
   if(!mic.inSpeech){
     mic.pre.push(copy); if(mic.pre.length > 3) mic.pre.shift();
     mic.loud = isLoud ? mic.loud + 1 : 0;
@@ -957,15 +972,17 @@ async function handleTurn(turn){
   const nowStr = new Date().toLocaleString('tr-TR', {weekday:'long', day:'numeric', month:'long', year:'numeric', hour:'2-digit', minute:'2-digit'});
   parts.push({text:'Şu an: ' + nowStr + '. Şu anki mod: ' + S.mode + '. Ses kaydı ve kameradan anlık görüntü ekte.'});
   contents.push({role:'user', parts});
+  const tStart = performance.now();
   const r = await generate(contents);
+  const llmMs = performance.now() - tStart;
   if(r.mode && r.mode !== S.mode){ setMode(r.mode); if(r.mode==='chat') S.queue.length = 0; }
-  if(r.heard && r.who !== 'noise' && store.get('bip_showheard','1') === '1') toast('Duydum: ' + r.heard, 4500);
+  if(r.heard && r.who !== 'noise' && store.get('bip_showheard','1') === '1' && !r.say) toast('Duydum: ' + r.heard, 4500);
   let out = r.say;
   if(!out && S.mode === 'chat' && r.who === 'user') out = 'Seni tam anlayamadım, bir daha söyler misin?';
   if(out){
     S.hist.push({role:'user', text:r.heard || '(ses)'}, {role:'model', text:out});
     S.hist = S.hist.slice(-12);
-    say(out);
+    say(out, {meta:{heard:r.heard, llmMs:llmMs, t0:turn.t0 || tStart}});
   }
 }
 async function pump(){
