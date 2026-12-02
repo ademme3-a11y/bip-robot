@@ -19,7 +19,11 @@ button,input{font:inherit;color:inherit}
 
 .stage{flex:1 1 50%;min-height:0;position:relative;background:radial-gradient(120% 90% at 50% 30%,#eafaf1 0%,var(--mint) 55%,#b9e3cf 100%);
   display:grid;place-items:center;padding:calc(env(safe-area-inset-top,0px) + 6px) 12px 4px;overflow:hidden}
+#botHost{height:100%;min-height:0;max-width:100%;display:grid;place-items:center}
 #bot{height:100%;width:auto;max-width:100%;overflow:visible;touch-action:manipulation}
+.stage.studio{background:radial-gradient(70% 55% at 18% 22%,rgba(120,175,255,.40),transparent 62%),radial-gradient(60% 50% at 86% 28%,rgba(255,160,120,.28),transparent 62%),linear-gradient(#21386a,#0f1d3a)}
+.stageBtn{position:absolute;top:calc(env(safe-area-inset-top,0px) + 8px);right:max(10px,env(safe-area-inset-right,0px));width:40px;height:40px;border-radius:50%;border:0;background:rgba(12,22,26,.55);color:#fff;display:grid;place-items:center;cursor:pointer;z-index:2}
+.stageBtn svg{width:22px;height:22px}
 
 .cam{position:relative;flex:1 1 50%;min-height:0;background:#000;overflow:hidden}
 #video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
@@ -60,6 +64,33 @@ button:focus-visible{outline:3px solid var(--glow);outline-offset:2px}
 <body>
 <main class="app">
   <section class="stage">
+    <div id="botHost"></div>
+    <button id="swap" class="stageBtn" type="button" aria-label="Karakteri değiştir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/></svg></button>
+  </section>
+
+  <section class="cam">
+    <video id="video" playsinline muted autoplay></video>
+    <div id="camMsg" class="camMsg">Kamera açılıyor…</div>
+    <button id="badge" class="badge" type="button" hidden>TV çeviri açık ✕</button>
+    <div class="top">
+      <button id="flip" class="icon" type="button" aria-label="Kamerayı çevir">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/></svg>
+      </button>
+      <button id="gear" class="icon" type="button" aria-label="Ayarlar">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      </button>
+    </div>
+    <div class="dock">
+      <div id="toast" class="toast" hidden></div>
+      <button id="mic" class="mic" type="button" aria-label="Mikrofonu aç veya kapat" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="#1d2b2f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v4"/><path id="slash" d="M4 4l16 16" stroke="#e0592a" stroke-width="2.6" hidden/></svg>
+      </button>
+    </div>
+    <div id="start" class="start"><button id="startBtn" class="big" type="button">Konuşmaya başla</button></div>
+  </section>
+</main>
+
+<template id="tpl-robot">
     <svg id="bot" viewBox="0 0 300 300" aria-label="Bip robot">
       <defs>
         <linearGradient id="gOrange" x1="0" y1="0" x2="0" y2="1">
@@ -154,29 +185,98 @@ button:focus-visible{outline:3px solid var(--glow);outline-offset:2px}
         </g>
       </g>
     </svg>
-  </section>
+</template>
+<template id="tpl-anchor">
+    <svg id="bot" viewBox="0 0 300 300" aria-label="Spiker Bip">
+      <defs>
+        <linearGradient id="aSkin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fcdcc2"/><stop offset="1" stop-color="#f1bb95"/></linearGradient>
+        <linearGradient id="aHair" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6a3b26"/><stop offset="1" stop-color="#2e1710"/></linearGradient>
+        <linearGradient id="aBlazer" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a78c2"/><stop offset="1" stop-color="#1c4079"/></linearGradient>
+        <linearGradient id="aDeskTop" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbf7ee"/><stop offset="1" stop-color="#d9ceb9"/></linearGradient>
+        <linearGradient id="aDeskFront" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3c4d6b"/><stop offset="1" stop-color="#222d44"/></linearGradient>
+        <radialGradient id="aSclera" cx=".4" cy=".35" r=".8"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#e8ecf2"/></radialGradient>
+        <radialGradient id="aIris" cx=".4" cy=".35" r=".8"><stop offset="0" stop-color="#9a6642"/><stop offset="1" stop-color="#4a2b1b"/></radialGradient>
+        <radialGradient id="aGlow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffe27a"/><stop offset="1" stop-color="#ffe27a" stop-opacity="0"/></radialGradient>
+        <clipPath id="clipEyeL"><ellipse cx="123" cy="122" rx="16.5" ry="14.5"/></clipPath>
+        <clipPath id="clipEyeR"><ellipse cx="177" cy="122" rx="16.5" ry="14.5"/></clipPath>
+        <clipPath id="mouthClip"><path id="mouthClipPath" d=""/></clipPath>
+      </defs>
 
-  <section class="cam">
-    <video id="video" playsinline muted autoplay></video>
-    <div id="camMsg" class="camMsg">Kamera açılıyor…</div>
-    <button id="badge" class="badge" type="button" hidden>TV çeviri açık ✕</button>
-    <div class="top">
-      <button id="flip" class="icon" type="button" aria-label="Kamerayı çevir">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/></svg>
-      </button>
-      <button id="gear" class="icon" type="button" aria-label="Ayarlar">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
-      </button>
-    </div>
-    <div class="dock">
-      <div id="toast" class="toast" hidden></div>
-      <button id="mic" class="mic" type="button" aria-label="Mikrofonu aç veya kapat" hidden>
-        <svg viewBox="0 0 24 24" fill="none" stroke="#1d2b2f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v4"/><path id="slash" d="M4 4l16 16" stroke="#e0592a" stroke-width="2.6" hidden/></svg>
-      </button>
-    </div>
-    <div id="start" class="start"><button id="startBtn" class="big" type="button">Konuşmaya başla</button></div>
-  </section>
-</main>
+      <g id="torso">
+        <path d="M46 300C46 252 78 226 126 220H174C222 226 254 252 254 300Z" fill="url(#aBlazer)" stroke="#16243b" stroke-width="4.5" stroke-linejoin="round"/>
+        <path d="M132 188V220L150 254L168 220V188Z" fill="#efb78f" stroke="#16243b" stroke-width="4" stroke-linejoin="round"/>
+        <path d="M132 196Q150 214 168 196V188H132Z" fill="#d99f78" opacity=".55"/>
+        <path d="M126 220L150 256L138 286L98 240Z" fill="#4a8bd8" stroke="#16243b" stroke-width="3.5" stroke-linejoin="round"/>
+        <path d="M174 220L150 256L162 286L202 240Z" fill="#4a8bd8" stroke="#16243b" stroke-width="3.5" stroke-linejoin="round"/>
+        <circle cx="190" cy="250" r="5" fill="#ffd25a" stroke="#16243b" stroke-width="2.5"/>
+      </g>
+
+      <g id="head">
+        <path d="M150 36C92 36 70 86 74 134C72 166 72 192 90 208C112 214 124 196 124 196H176C176 196 188 214 210 208C228 192 228 166 226 134C230 86 208 36 150 36Z" fill="url(#aHair)" stroke="#1e100a" stroke-width="4.5" stroke-linejoin="round"/>
+        <ellipse cx="88" cy="132" rx="9" ry="14" fill="#f5c7a2" stroke="#2b1c18" stroke-width="4"/>
+        <ellipse cx="212" cy="132" rx="9" ry="14" fill="#f5c7a2" stroke="#2b1c18" stroke-width="4"/>
+        <circle cx="87" cy="152" r="4.5" fill="#ffd25a" stroke="#2b1c18" stroke-width="2.5"/>
+        <circle cx="213" cy="152" r="4.5" fill="#ffd25a" stroke="#2b1c18" stroke-width="2.5"/>
+        <circle id="earGlowL" cx="88" cy="132" r="26" fill="url(#aGlow)" opacity="0"/>
+        <circle id="earGlowR" cx="212" cy="132" r="26" fill="url(#aGlow)" opacity="0"/>
+
+        <path d="M88 120C88 70 114 52 150 52C186 52 212 70 212 120C212 170 186 200 150 200C114 200 88 170 88 120Z" fill="url(#aSkin)" stroke="#2b1c18" stroke-width="4.5"/>
+        <circle cx="111" cy="161" r="12" fill="#ff8fa3" opacity=".35"/><circle cx="189" cy="161" r="12" fill="#ff8fa3" opacity=".35"/>
+
+        <path d="M86 126C80 64 112 38 152 38C196 38 222 68 214 126C212 104 204 88 190 80C172 72 148 70 124 80C108 88 96 100 86 126Z" fill="url(#aHair)" stroke="#1e100a" stroke-width="4.5" stroke-linejoin="round"/>
+        <path d="M112 54C130 43 158 43 178 54" fill="none" stroke="#b27045" stroke-opacity=".6" stroke-width="5" stroke-linecap="round"/>
+
+        <ellipse cx="123" cy="122" rx="16.5" ry="14.5" fill="url(#aSclera)" stroke="#2b1c18" stroke-width="3"/>
+        <ellipse cx="177" cy="122" rx="16.5" ry="14.5" fill="url(#aSclera)" stroke="#2b1c18" stroke-width="3"/>
+        <g clip-path="url(#clipEyeL)">
+          <g id="pupL"><circle cx="123" cy="122" r="10" fill="url(#aIris)"/><circle cx="123" cy="122" r="4.8" fill="#1b0f0a"/><circle cx="119.5" cy="118" r="3" fill="#fff"/><circle cx="127" cy="126" r="1.6" fill="#fff" opacity=".8"/></g>
+          <g id="lidL"><rect x="104" y="104" width="38" height="33" fill="#f7cdaa"/><line x1="104" y1="137" x2="142" y2="137" stroke="#2b1c18" stroke-width="4"/></g>
+        </g>
+        <g clip-path="url(#clipEyeR)">
+          <g id="pupR"><circle cx="177" cy="122" r="10" fill="url(#aIris)"/><circle cx="177" cy="122" r="4.8" fill="#1b0f0a"/><circle cx="173.5" cy="118" r="3" fill="#fff"/><circle cx="181" cy="126" r="1.6" fill="#fff" opacity=".8"/></g>
+          <g id="lidR"><rect x="158" y="104" width="38" height="33" fill="#f7cdaa"/><line x1="158" y1="137" x2="196" y2="137" stroke="#2b1c18" stroke-width="4"/></g>
+        </g>
+        <path d="M105 120Q123 103 141 120M105 120L99.5 115.5" fill="none" stroke="#2b1c18" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M159 120Q177 103 195 120M195 120L200.5 115.5" fill="none" stroke="#2b1c18" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+        <path id="browL" d="M-17 3Q-2 -8 17 0" fill="none" stroke="#3a2218" stroke-width="5.5" stroke-linecap="round"/>
+        <path id="browR" d="M-17 0Q2 -8 17 3" fill="none" stroke="#3a2218" stroke-width="5.5" stroke-linecap="round"/>
+
+        <path d="M150 140Q157 154 148 158" fill="none" stroke="#c98d68" stroke-width="3.6" stroke-linecap="round"/>
+
+        <path id="mouthPath" d="" fill="#5a1a24"/>
+        <g clip-path="url(#mouthClip)">
+          <rect id="teeth" x="124" y="170" width="52" height="9" fill="#fff"/>
+          <line id="toothGap" x1="150" y1="170" x2="150" y2="182" stroke="#d3d6de" stroke-width="1.4"/>
+          <ellipse id="tongue" cx="150" cy="184" rx="9" ry="5" fill="#ff7f93"/>
+        </g>
+        <path id="mouthLine" d="" fill="none" stroke="#d6335a" stroke-width="5.5" stroke-linejoin="round"/>
+
+        <g id="phones" hidden>
+          <path d="M80 128C74 20 226 20 220 128" fill="none" stroke="#1b2430" stroke-width="9" stroke-linecap="round"/>
+          <path d="M80 128C74 24 226 24 220 128" fill="none" stroke="#5f7284" stroke-width="3.5" stroke-linecap="round"/>
+          <rect x="72" y="116" width="20" height="40" rx="9" fill="#2f3b4a" stroke="#1b2430" stroke-width="3.5"/>
+          <rect x="208" y="116" width="20" height="40" rx="9" fill="#2f3b4a" stroke="#1b2430" stroke-width="3.5"/>
+          <path d="M214 154C216 184 198 198 178 192" fill="none" stroke="#1b2430" stroke-width="4" stroke-linecap="round"/>
+          <circle cx="175" cy="191" r="5.5" fill="#2f3b4a" stroke="#1b2430" stroke-width="3"/>
+        </g>
+      </g>
+
+      <rect x="-80" y="256" width="460" height="14" rx="3" fill="url(#aDeskTop)" stroke="#16243b" stroke-width="3.5"/>
+      <rect x="-80" y="270" width="460" height="50" fill="url(#aDeskFront)"/>
+      <circle cx="150" cy="287" r="9" fill="none" stroke="#ffd25a" stroke-width="3"/><circle cx="150" cy="287" r="3.5" fill="#ffd25a"/>
+      <rect x="196" y="241" width="42" height="15" rx="2" fill="#fff" stroke="#16243b" stroke-width="3" transform="rotate(-4 217 248)"/>
+      <rect x="200" y="238" width="42" height="15" rx="2" fill="#f4f7fb" stroke="#16243b" stroke-width="3" transform="rotate(3 221 245)"/>
+      <rect x="258" y="232" width="5" height="24" fill="#4b5a70"/>
+      <rect x="251" y="212" width="19" height="26" rx="9" fill="#3a4658" stroke="#16243b" stroke-width="3"/>
+      <path d="M256 220H265M256 226H265M256 232H265" stroke="#8fa0b5" stroke-width="2"/>
+      <rect x="36" y="237" width="20" height="19" rx="4" fill="#fff" stroke="#16243b" stroke-width="3"/>
+      <path d="M56 242C65 242 65 253 56 253" fill="none" stroke="#16243b" stroke-width="3"/><ellipse cx="46" cy="239" rx="8" ry="2.6" fill="#6b3f2a"/>
+
+      <g id="armL"><rect x="-6" y="-11" width="52" height="22" rx="11" fill="url(#aBlazer)" stroke="#16243b" stroke-width="3.5"/><rect x="40" y="-11" width="8" height="22" fill="#fff" stroke="#16243b" stroke-width="2.5"/><ellipse cx="57" cy="-1" rx="11" ry="9" fill="#f5c7a2" stroke="#16243b" stroke-width="3.5"/></g>
+      <g id="armR"><rect x="-6" y="-11" width="52" height="22" rx="11" fill="url(#aBlazer)" stroke="#16243b" stroke-width="3.5"/><rect x="40" y="-11" width="8" height="22" fill="#fff" stroke="#16243b" stroke-width="2.5"/><ellipse cx="57" cy="-1" rx="11" ry="9" fill="#f5c7a2" stroke="#16243b" stroke-width="3.5"/></g>
+    </svg>
+</template>
 
 <div id="settings" class="sheet" hidden>
   <div class="panel" role="dialog" aria-modal="true" aria-labelledby="stitle">
@@ -248,7 +348,7 @@ const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
 
 /* =====================  KONUŞMA KURALLARI  ===================== */
 const SYSTEM =
-'Sen Bip adında, komik ve sevimli bir robotsun. Kullanıcıyla Türkçe, sesli sohbet ediyorsun. Telefonun kamerası senin gözün: her mesajla birlikte kameradan o anki bir kare gelir.\n' +
+'Sen {PERSONA}. Kullanıcıyla Türkçe, sesli sohbet ediyorsun. Telefonun kamerası senin gözün: her mesajla birlikte kameradan o anki bir kare gelir.\n' +
 'Her mesajda bir ses kaydı gelir. Kayıt kullanıcının Türkçe konuşması, TV\'den gelen İngilizce konuşma ya da sadece gürültü olabilir.\n' +
 'Cevabını SADECE şu JSON olarak ver: {"heard":"...","say":"...","mode":"chat"|"translate"}\n' +
 'heard: Kayıtta duyduğun konuşmanın kısa yazılı hali (anlamsız ya da sessizse boş bırak).\n' +
@@ -258,7 +358,7 @@ const SYSTEM =
 '1) chat modunda: Kullanıcı Türkçe konuşup sana bir şey söylüyor ya da soruyorsa, sohbete uygun, en fazla 2-3 kısa cümleyle cevap ver. Konu kameradaki görüntüyle ilgiliyse görüntüye bak ve gördüğünü kullan. Göremediğin bir şeyi uydurma. Hafif espri yapabilirsin ama bilgi doğru olsun.\n' +
 '2) chat modunda kayıtta sadece gürültü, belirsiz mırıltı ya da sana yönelik olmayan İngilizce TV konuşması varsa say boş olsun.\n' +
 '3) Kullanıcı TV\'deki ya da duyulan konuşmayı çevirmeni isterse ("TV\'yi çevir", "tercüme et", "ne diyorlar", "haberleri çevir" gibi) mode="translate" yap ve say alanına çok kısa bir onay yaz ("Tamam, çeviriyorum.").\n' +
-'4) translate modunda: Kayıttaki İngilizce konuşmayı sadık ve akıcı bir günlük Türkçeye çevirip say alanına yaz. Yorum, açıklama, "diyor ki" gibi giriş ekleme, sadece çeviri. Kayıttaki konuşma Türkçeyse ve robotun kendi sesine ya da gürültüye benziyorsa say boş olsun.\n' +
+'4) translate modunda: Kayıttaki İngilizce konuşmayı sadık ve akıcı bir günlük Türkçeye çevirip say alanına yaz. Yorum, açıklama, "diyor ki" gibi giriş ekleme, sadece çeviri. Kayıttaki konuşma Türkçeyse ve Bip\'in kendi sesine ya da gürültüye benziyorsa say boş olsun.\n' +
 '5) translate modunda kullanıcı "dur", "yeter", "kapat", "sohbete dön", "çeviriyi bırak" derse mode="chat" yap ve kısa onay ver. Kullanıcı "Bip" diye sesleniyorsa ona kısaca cevap ver, modu translate bırak.\n' +
 '6) Emoji, markdown, madde işareti, parantez kullanma. Sayıları ve kısaltmaları sesli okunacak şekilde yaz.';
 
@@ -325,7 +425,7 @@ async function generate(contents, retry){
   const res = await http(API + 'models/' + encodeURIComponent(model) + ':generateContent', {
     method:'POST',
     headers:{'Content-Type':'application/json','x-goog-api-key':apiKey()},
-    body:JSON.stringify({systemInstruction:{parts:[{text:SYSTEM}]}, contents, generationConfig:cfg})
+    body:JSON.stringify({systemInstruction:{parts:[{text:SYSTEM.replace('{PERSONA}', CHARS[charName].persona)}]}, contents, generationConfig:cfg})
   }, 40000);
   if(!res.ok){
     const err = await apiError(res);
@@ -362,8 +462,42 @@ async function generate(contents, retry){
 
 /* =====================  ROBOT  ===================== */
 const E = {};
-['head','torso','armL','armR','antenna','bulb','pupL','pupR','lidL','lidR','browL','browR','mouthPath','mouthClipPath','mouthLine','teeth','toothGap','tongue','earGlowL','earGlowR','phones','heart','bot']
-  .forEach(id=>E[id]=document.getElementById(id));
+const IDS = ['head','torso','armL','armR','antenna','bulb','pupL','pupR','lidL','lidR','browL','browR','mouthPath','mouthClipPath','mouthLine','teeth','toothGap','tongue','earGlowL','earGlowR','phones','heart','bot'];
+let C = null, charName = 'robot';
+const CHARS = {
+  robot:{
+    key:'robot', studio:false, pitch:1.15,
+    persona:'Bip adında, komik ve sevimli bir robotsun',
+    greet:'Selam! Ben Bip. Konuş, seni dinliyorum.',
+    cfg:{
+      mouth:{cx:150, cy:172, k:1, hk:1}, lidL:68, lidR:76, gaze:1, browK:1, tiltK:1,
+      browL:[108,79], browR:[194,73], pivot:[150,205],
+      armL:(a,t)=>'translate(94,236) rotate(' + (8 + a*.4 + Math.sin(t*1.3)*2).toFixed(1) + ')',
+      armR:(a,t)=>'translate(206,236) rotate(' + (-8 - a*.5 + Math.sin(t*1.3+1)*2).toFixed(1) + ')'
+    }
+  },
+  anchor:{
+    key:'anchor', studio:true, pitch:1.0,
+    persona:'Bip adında, neşeli ve esprili bir kadın haber spikerisin (çizgi film karakteri). Masanda oturup canlı yayındaymış gibi sıcak, akıcı ve hafif esprili konuşuyorsun',
+    greet:'Merhaba! Ben Bip, canlı yayındayız. Konuş, seni dinliyorum.',
+    cfg:{
+      mouth:{cx:150, cy:176, k:.8, hk:.8}, lidL:33, lidR:33, gaze:.5, browK:.6, tiltK:.6,
+      browL:[123,102], browR:[177,102], pivot:[150,215],
+      armL:(a,t)=>'translate(78,248) rotate(' + (-Math.max(0,a)*.9 + Math.sin(t*1.3)).toFixed(1) + ')',
+      armR:(a,t)=>'translate(222,248) scale(-1,1) rotate(' + (Math.min(0,a)*2.2 + Math.sin(t*1.3+1)).toFixed(1) + ')'
+    }
+  }
+};
+function loadChar(name){
+  const ch = CHARS[name] || CHARS.robot;
+  charName = ch.key; C = ch.cfg;
+  $('#botHost').innerHTML = $('#tpl-' + ch.key).innerHTML;
+  IDS.forEach(id=>{ E[id] = document.getElementById(id); });
+    E.bot.addEventListener('click', ()=>{ if(speaking()){ stopSpeaking(); S.queue.length = 0; } });
+  document.querySelector('.stage').classList.toggle('studio', !!ch.studio);
+  showSvg(E.phones, S.mode === 'translate');
+  store.set('bip_char', ch.key);
+}
 
 const VIS = {
   rest:{w:17,open:.04,smile:.55}, a:{w:18,open:1,smile:.1}, e:{w:22,open:.45,smile:.75}, i:{w:24,open:.2,smile:.95},
@@ -409,7 +543,9 @@ function mouthWord(word, rate){
   bot.lastWord = now; bot.pulse = 1; bot.arm = bot.arm ? 0 : 1;
 }
 function mouthD(w, open, smile){
-  const cx = 150, cy = 172, cyc = cy - smile*6, ut = 2 + open*9, lb = 3 + open*30;
+  const M = C.mouth, cx = M.cx, cy = M.cy;
+  w *= M.k;
+  const cyc = cy - smile*6*M.k, ut = (2 + open*9)*M.hk, lb = (3 + open*30)*M.hk;
   return 'M'+(cx-w)+','+cyc+' C'+(cx-w*.55)+','+(cy-ut)+' '+(cx+w*.55)+','+(cy-ut)+' '+(cx+w)+','+cyc+
          ' C'+(cx+w*.65)+','+(cy+lb)+' '+(cx-w*.65)+','+(cy+lb)+' '+(cx-w)+','+cyc+'Z';
 }
@@ -453,37 +589,41 @@ function frame(now){
   bot.m.w = lerp(bot.m.w, bot.mt.w, k); bot.m.open = lerp(bot.m.open, bot.mt.open, k); bot.m.smile = lerp(bot.m.smile, bot.mt.smile, k);
   const d = mouthD(bot.m.w, bot.m.open, bot.m.smile);
   E.mouthPath.setAttribute('d', d); E.mouthClipPath.setAttribute('d', d); E.mouthLine.setAttribute('d', d);
-  E.teeth.setAttribute('y', (172 - 3 - bot.m.open*4 - 1).toFixed(1));
-  E.teeth.setAttribute('height', (5 + bot.m.open*9).toFixed(1));
-  E.toothGap.setAttribute('y1', (172 - 6).toFixed(1)); E.toothGap.setAttribute('y2', (172 + 3 + bot.m.open*9).toFixed(1));
-  E.tongue.setAttribute('cy', (172 + 3 + bot.m.open*17).toFixed(1));
-  E.tongue.setAttribute('rx', Math.max(2, bot.m.w*.55).toFixed(1));
-  E.tongue.setAttribute('ry', (2 + bot.m.open*8).toFixed(1));
+  const cy0 = C.mouth.cy, hk = C.mouth.hk, op = bot.m.open;
+  E.teeth.setAttribute('y', (cy0 - 4 - op*4*hk).toFixed(1));
+  E.teeth.setAttribute('height', ((5 + op*9)*hk).toFixed(1));
+  E.toothGap.setAttribute('y1', (cy0 - 6).toFixed(1)); E.toothGap.setAttribute('y2', (cy0 + (3 + op*9)*hk).toFixed(1));
+  E.tongue.setAttribute('cy', (cy0 + (3 + op*17)*hk).toFixed(1));
+  E.tongue.setAttribute('rx', Math.max(2, bot.m.w*C.mouth.k*.55).toFixed(1));
+  E.tongue.setAttribute('ry', ((2 + op*8)*hk).toFixed(1));
 
   // eyes and brows
   const lidL = clamp(bot.lid + blink, 0, 1), lidR = clamp(bot.lid + blink*1.0 + (bot.mood==='thinking'?.12:0), 0, 1);
-  E.lidL.setAttribute('transform', 'translate(0,' + (-(62+6)*(1-lidL)).toFixed(1) + ')');
-  E.lidR.setAttribute('transform', 'translate(0,' + (-(70+6)*(1-lidR)).toFixed(1) + ')');
+  E.lidL.setAttribute('transform', 'translate(0,' + (-C.lidL*(1-lidL)).toFixed(1) + ')');
+  E.lidR.setAttribute('transform', 'translate(0,' + (-C.lidR*(1-lidR)).toFixed(1) + ')');
   const jig = Math.sin(t*3.1)*.6;
-  E.pupL.setAttribute('transform', 'translate(' + (bot.px + jig).toFixed(1) + ',' + bot.py.toFixed(1) + ')');
-  E.pupR.setAttribute('transform', 'translate(' + (bot.px*1.1 - jig).toFixed(1) + ',' + (bot.py*1.1).toFixed(1) + ')');
-  const pul = bot.pulse * -7;
-  E.browL.setAttribute('transform', 'translate(108,' + (79 + bot.browY + pul).toFixed(1) + ') rotate(' + (bot.browA + bot.browAsym*.6).toFixed(1) + ')');
-  E.browR.setAttribute('transform', 'translate(194,' + (73 + bot.browY + pul + (bot.mood==='thinking'?-10:0)).toFixed(1) + ') rotate(' + (-bot.browA + (bot.mood==='thinking'? 8:0)).toFixed(1) + ')');
+  const g = C.gaze;
+  E.pupL.setAttribute('transform', 'translate(' + ((bot.px + jig)*g).toFixed(1) + ',' + (bot.py*g).toFixed(1) + ')');
+  E.pupR.setAttribute('transform', 'translate(' + ((bot.px*1.1 - jig)*g).toFixed(1) + ',' + (bot.py*1.1*g).toFixed(1) + ')');
+  const bk = C.browK, pul = bot.pulse * -7 * bk;
+  E.browL.setAttribute('transform', 'translate(' + C.browL[0] + ',' + (C.browL[1] + bot.browY*bk + pul).toFixed(1) + ') rotate(' + (bot.browA + bot.browAsym*.6).toFixed(1) + ')');
+  E.browR.setAttribute('transform', 'translate(' + C.browR[0] + ',' + (C.browR[1] + bot.browY*bk + pul + (bot.mood==='thinking'?-10*bk:0)).toFixed(1) + ') rotate(' + (-bot.browA + (bot.mood==='thinking'? 8:0)).toFixed(1) + ')');
   E.earGlowL.setAttribute('opacity', (bot.ear * (.55 + Math.sin(t*9)*.25)).toFixed(2));
   E.earGlowR.setAttribute('opacity', (bot.ear * (.55 + Math.sin(t*9+1)*.25)).toFixed(2));
 
   // head, body, antenna
   const sway = Math.sin(t*1.1)*1.6, breathe = Math.sin(t*1.7)*1.4;
   const nod = bot.pulse * 4;
-  E.head.setAttribute('transform', 'translate(0,' + (breathe + nod).toFixed(2) + ') rotate(' + (bot.tilt + sway).toFixed(2) + ' 150 205)');
-  E.antenna.setAttribute('transform', 'rotate(' + (Math.sin(t*2.4)*5 + (bot.talking? Math.sin(t*14)*3 : 0)).toFixed(2) + ' 150 40)');
+  E.head.setAttribute('transform', 'translate(0,' + (breathe + nod).toFixed(2) + ') rotate(' + (bot.tilt*C.tiltK + sway).toFixed(2) + ' ' + C.pivot[0] + ' ' + C.pivot[1] + ')');
+  if(E.antenna) E.antenna.setAttribute('transform', 'rotate(' + (Math.sin(t*2.4)*5 + (bot.talking? Math.sin(t*14)*3 : 0)).toFixed(2) + ' 150 40)');
   E.torso.setAttribute('transform', 'translate(0,' + (breathe*.4).toFixed(2) + ')');
-  E.armL.setAttribute('transform', 'translate(94,236) rotate(' + (8 + bot.armT*.4 + Math.sin(t*1.3)*2).toFixed(1) + ')');
-  E.armR.setAttribute('transform', 'translate(206,236) rotate(' + (-8 - bot.armT*.5 + Math.sin(t*1.3+1)*2).toFixed(1) + ')');
-  const bulbOn = bot.mood==='thinking' ? (Math.sin(t*14)>0) : (bot.mood==='hearing' ? true : Math.sin(t*2.2)>-.3);
-  E.bulb.setAttribute('opacity', bulbOn ? '1' : '.45');
-  E.heart.setAttribute('r', (9 + Math.sin(t*(bot.talking?9:3))*1.2).toFixed(2));
+  E.armL.setAttribute('transform', C.armL(bot.armT, t));
+  E.armR.setAttribute('transform', C.armR(bot.armT, t));
+  if(E.bulb){
+    const bulbOn = bot.mood==='thinking' ? (Math.sin(t*14)>0) : (bot.mood==='hearing' ? true : Math.sin(t*2.2)>-.3);
+    E.bulb.setAttribute('opacity', bulbOn ? '1' : '.45');
+  }
+  if(E.heart) E.heart.setAttribute('r', (9 + Math.sin(t*(bot.talking?9:3))*1.2).toFixed(2));
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
@@ -512,7 +652,7 @@ function say(text){
   const parts = (text.match(/[^.!?…\n]+[.!?…]*/g) || [text]).map(s=>s.trim()).filter(Boolean);
   parts.forEach(p=>{
     const u = new SpeechSynthesisUtterance(p);
-    u.lang = 'tr-TR'; u.pitch = 1.15; u.rate = 1.05;
+    u.lang = 'tr-TR'; u.pitch = CHARS[charName].pitch; u.rate = 1.05;
     tts.count++;
     let counted = true;
     const done = ()=>{
@@ -718,7 +858,7 @@ async function begin(){
   S.started = true;
   $('#mic').hidden = false;
   keepAwake();
-  say('Selam! Ben Bip. Konuş, seni dinliyorum.');
+  say(CHARS[charName].greet);
 }
 async function keepAwake(){
   try{
@@ -738,7 +878,11 @@ $('#mic').addEventListener('click', ()=>{
   toast(S.muted ? 'Mikrofon kapalı' : 'Dinliyorum', 1800);
 });
 $('#badge').addEventListener('click', ()=>{ setMode('chat'); S.queue.length = 0; stopSpeaking(); toast('Sohbet moduna döndüm', 2200); });
-E.bot.addEventListener('click', ()=>{ if(speaking()){ stopSpeaking(); S.queue.length = 0; } });
+$('#swap').addEventListener('click', ()=>{
+  stopSpeaking(); S.queue.length = 0;
+  loadChar(charName === 'robot' ? 'anchor' : 'robot');
+  toast(charName === 'robot' ? 'Robot Bip' : 'Spiker Bip', 1800);
+});
 
 /* =====================  AYARLAR  ===================== */
 function openSettings(){
@@ -767,6 +911,7 @@ $('#testBtn').addEventListener('click', async ()=>{
 });
 
 /* =====================  BAŞLANGIÇ  ===================== */
+loadChar(store.get('bip_char','robot'));
 startCam();
 })();
 </script>
