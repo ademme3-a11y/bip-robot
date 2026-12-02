@@ -56,6 +56,8 @@ button:focus-visible{outline:3px solid var(--glow);outline-offset:2px}
 .panel input{height:46px;border-radius:12px;border:2px solid var(--ink);padding:0 12px;font-size:16px;background:#fff}
 .panel p{font-size:14px;line-height:1.5}
 .panel a{color:var(--orange-d);font-weight:700}
+.panel label.check{flex-direction:row;align-items:center;gap:10px;font-weight:600}
+.panel input[type=checkbox]{width:24px;height:24px;flex:none;padding:0;border-radius:6px;accent-color:#e0592a}
 .panel .btns{display:flex;gap:10px}
 .panel .btns button{flex:1;height:50px;font-size:17px;padding:0}
 @media (prefers-reduced-motion:reduce){.mic::before{transition:none}}
@@ -288,6 +290,8 @@ button:focus-visible{outline:3px solid var(--glow);outline-offset:2px}
     <label>Model (boş bırak, Bip uygun olanı bulsun)
       <input id="model" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="otomatik">
     </label>
+    <label class="check"><input id="cloudvoice" type="checkbox"> Doğal insan sesi kullan (Gemini ses modeli)</label>
+    <label class="check"><input id="showheard" type="checkbox"> Duyduğunu ekranda kısaca göster</label>
     <p id="testOut" hidden></p>
     <div class="btns">
       <button id="testBtn" class="big alt" type="button">Bağlantıyı dene</button>
@@ -350,13 +354,14 @@ const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
 const SYSTEM =
 'Sen {PERSONA}. Kullanıcıyla Türkçe, sesli sohbet ediyorsun. Telefonun kamerası senin gözün: her mesajla birlikte kameradan o anki bir kare gelir.\n' +
 'Her mesajda bir ses kaydı gelir. Kayıt kullanıcının Türkçe konuşması, TV\'den gelen İngilizce konuşma ya da sadece gürültü olabilir.\n' +
-'Cevabını SADECE şu JSON olarak ver: {"heard":"...","say":"...","mode":"chat"|"translate"}\n' +
+'Cevabını SADECE şu JSON olarak ver: {"heard":"...","who":"user"|"tv"|"noise","say":"...","mode":"chat"|"translate"}\n' +
 'heard: Kayıtta duyduğun konuşmanın kısa yazılı hali (anlamsız ya da sessizse boş bırak).\n' +
+'who: Kaydın kaynağı. "user" = Türkçe konuşan kullanıcı, "tv" = TV ya da hoparlörden gelen İngilizce (ya da başka dilde) konuşma, "noise" = gürültü ya da sessizlik.\n' +
 'say: Bip\'in sesli söyleyeceği cümle. Boş bırakırsan susar.\n' +
 'mode: Bundan sonraki mod.\n\n' +
 'KURALLAR:\n' +
-'1) chat modunda: Kullanıcı Türkçe konuşup sana bir şey söylüyor ya da soruyorsa, sohbete uygun, en fazla 2-3 kısa cümleyle cevap ver. Konu kameradaki görüntüyle ilgiliyse görüntüye bak ve gördüğünü kullan. Göremediğin bir şeyi uydurma. Hafif espri yapabilirsin ama bilgi doğru olsun.\n' +
-'2) chat modunda kayıtta sadece gürültü, belirsiz mırıltı ya da sana yönelik olmayan İngilizce TV konuşması varsa say boş olsun.\n' +
+'1) chat modunda: Kullanıcı Türkçe konuşup sana bir şey söylüyor ya da soruyorsa (who="user"), MUTLAKA cevap ver, say boş olamaz. Sohbete uygun, en fazla 2-3 kısa cümleyle cevap ver. Ne dediğini tam anlamadıysan kibarca tekrar iste. Konu kameradaki görüntüyle ilgiliyse görüntüye bak ve gördüğünü kullan. Göremediğin bir şeyi uydurma. Hafif espri yapabilirsin ama bilgi doğru olsun.\n' +
+'2) chat modunda kayıtta sadece gürültü ya da sana yönelik olmayan TV konuşması varsa (who="noise" ya da "tv"), say boş olsun.\n' +
 '3) Kullanıcı TV\'deki ya da duyulan konuşmayı çevirmeni isterse ("TV\'yi çevir", "tercüme et", "ne diyorlar", "haberleri çevir" gibi) mode="translate" yap ve say alanına çok kısa bir onay yaz ("Tamam, çeviriyorum.").\n' +
 '4) translate modunda: Kayıttaki İngilizce konuşmayı sadık ve akıcı bir günlük Türkçeye çevirip say alanına yaz. Yorum, açıklama, "diyor ki" gibi giriş ekleme, sadece çeviri. Kayıttaki konuşma Türkçeyse ve Bip\'in kendi sesine ya da gürültüye benziyorsa say boş olsun.\n' +
 '5) translate modunda kullanıcı "dur", "yeter", "kapat", "sohbete dön", "çeviriyi bırak" derse mode="chat" yap ve kısa onay ver. Kullanıcı "Bip" diye sesleniyorsa ona kısaca cevap ver, modu translate bırak.\n' +
@@ -365,7 +370,7 @@ const SYSTEM =
 /* =====================  GEMINI  ===================== */
 const PREFERRED = ['gemini-3.8-flash','gemini-3.6-flash','gemini-3.5-flash-lite','gemini-3.1-flash-lite','gemini-2.5-flash','gemini-2.5-flash-lite'];
 const API = 'https://generativelanguage.googleapis.com/v1beta/';
-const gem = { model:null, bad:new Set(), noThink:new Set(), noSchema:false, cool:0 };
+const gem = { model:null, list:null, bad:new Set(), noThink:new Set(), noSchema:false, cool:0 };
 
 function apiKey(){ return store.get('bip_key','').trim(); }
 function fail(msg, fatal){ const e = new Error(msg); e.fatal = !!fatal; return e; }
@@ -378,16 +383,21 @@ async function http(url, opts, ms){
   finally{ clearTimeout(timer); }
 }
 
+async function modelSet(){
+  if(gem.list) return gem.list;
+  const res = await http(API + 'models?pageSize=200', {headers:{'x-goog-api-key':apiKey()}}, 15000);
+  if(!res.ok) throw await apiError(res);
+  const j = await res.json();
+  gem.list = new Set((j.models||[])
+    .filter(m=>!m.supportedGenerationMethods || m.supportedGenerationMethods.includes('generateContent'))
+    .map(m=>String(m.name||'').replace(/^models\//,'')));
+  return gem.list;
+}
 async function pickModel(){
   const manual = store.get('bip_model2','').trim();
   if(manual) return manual;
   if(gem.model && !gem.bad.has(gem.model)) return gem.model;
-  const res = await http(API + 'models?pageSize=200', {headers:{'x-goog-api-key':apiKey()}}, 15000);
-  if(!res.ok) throw await apiError(res);
-  const j = await res.json();
-  const ok = new Set((j.models||[])
-    .filter(m=>!m.supportedGenerationMethods || m.supportedGenerationMethods.includes('generateContent'))
-    .map(m=>String(m.name||'').replace(/^models\//,'')));
+  const ok = await modelSet();
   const pick = PREFERRED.find(m=>ok.has(m) && !gem.bad.has(m));
   if(!pick) throw fail('Bu anahtarla kullanabileceğim bir Gemini modeli bulamadım. Ayarlardan model adını yaz.', true);
   gem.model = pick;
@@ -418,7 +428,7 @@ async function generate(contents, retry){
   const model = await pickModel();
   const cfg = {responseMimeType:'application/json', maxOutputTokens:700};
   if(!gem.noSchema){
-    cfg.responseSchema = {type:'OBJECT', properties:{heard:{type:'STRING'}, say:{type:'STRING'}, mode:{type:'STRING', enum:['chat','translate']}}, required:['heard','say','mode']};
+    cfg.responseSchema = {type:'OBJECT', properties:{heard:{type:'STRING'}, who:{type:'STRING', enum:['user','tv','noise']}, say:{type:'STRING'}, mode:{type:'STRING', enum:['chat','translate']}}, required:['heard','who','say','mode']};
   }
   const th = thinkingFor(model);
   if(th) cfg.thinkingConfig = th;
@@ -454,6 +464,7 @@ async function generate(contents, retry){
   if(!obj) obj = {heard:'', say:text, mode:null};
   return {
     heard:String(obj.heard||'').trim(),
+    who:(obj.who==='user'||obj.who==='tv'||obj.who==='noise') ? obj.who : '',
     say:String(obj.say||'').trim(),
     mode:(obj.mode==='translate'||obj.mode==='chat') ? obj.mode : null,
     model
@@ -469,6 +480,7 @@ const CHARS = {
     key:'robot', studio:false, pitch:1.15,
     persona:'Bip adında, komik ve sevimli bir robotsun',
     greet:'Selam! Ben Bip. Konuş, seni dinliyorum.',
+    voice:'Puck', styleTr:'neşeli, komik ve enerjik, çizgi film karakteri gibi', styleEn:'playful, funny and energetic',
     cfg:{
       mouth:{cx:150, cy:172, k:1, hk:1}, lidL:68, lidR:76, gaze:1, browK:1, tiltK:1,
       browL:[108,79], browR:[194,73], pivot:[150,205],
@@ -480,6 +492,7 @@ const CHARS = {
     key:'anchor', studio:true, pitch:1.0,
     persona:'Bip adında, neşeli ve esprili bir kadın haber spikerisin (çizgi film karakteri). Masanda oturup canlı yayındaymış gibi sıcak, akıcı ve hafif esprili konuşuyorsun',
     greet:'Merhaba! Ben Bip, canlı yayındayız. Konuş, seni dinliyorum.',
+    voice:'Aoede', styleTr:'sıcak, kendinden emin, doğal bir haber spikeri gibi', styleEn:'warm, confident and natural, like a news anchor',
     cfg:{
       mouth:{cx:150, cy:176, k:.8, hk:.8}, lidL:33, lidR:33, gaze:.5, browK:.6, tiltK:.6,
       browL:[123,102], browR:[177,102], pivot:[150,215],
@@ -575,7 +588,25 @@ function frame(now){
   bot.armT = lerp(bot.armT, bot.mood==='talking' ? (bot.arm? 14 : -6) : 0, .12);
 
   // mouth
-  if(bot.talking){
+  if(bot.talking && voice.driving && voice.analyser){
+    voice.analyser.getByteTimeDomainData(voice.td);
+    let sq = 0; for(let i=0;i<voice.td.length;i++){ const v = (voice.td[i]-128)/128; sq += v*v; }
+    const rms = Math.sqrt(sq / voice.td.length);
+    voice.analyser.getByteFrequencyData(voice.fd);
+    let num = 0, den = 0; for(let i=2;i<voice.fd.length;i++){ num += i*voice.fd[i]; den += voice.fd[i]; }
+    const centroid = den > 0 ? (num/den) * (mic.ctx.sampleRate / voice.analyser.fftSize) : 0;
+    const open = clamp((rms - .015) * 7.5, 0, 1);
+    let w = 17, smile = .5;
+    if(open >= .03){
+      if(centroid < 1000){ w = 10 + open*2; smile = 0; }
+      else if(centroid < 1900){ w = 16 + open*3; smile = .15; }
+      else { w = 22; smile = .8; }
+    }
+    bot.mt = {w:w, open:Math.min(1, open*1.15), smile:smile};
+    if(rms > voice.rms*1.5 && rms > .06 && now - voice.lastOn > 230){ voice.lastOn = now; bot.pulse = Math.max(bot.pulse, .55); bot.arm = bot.arm ? 0 : 1; }
+    voice.rms = rms*.5 + voice.rms*.5;
+    bot.lastWord = now;
+  }else if(bot.talking){
     while(bot.queue.length && bot.queue[0].at <= now){ bot.mt = VIS[bot.queue.shift().s]; }
     if(now - bot.lastWord > 520 && now > bot.babbleAt){
       const keys = ['a','e','o','ah','i','closed'];
@@ -585,7 +616,7 @@ function frame(now){
   }else if(bot.mood==='thinking'){ bot.mt = {w:9, open:.12, smile:-.2}; }
   else if(bot.mood==='hearing'){ bot.mt = {w:12, open:.3, smile:0}; }
   else bot.mt = VIS.rest;
-  const k = bot.talking ? .42 : .22;
+  const k = bot.talking ? (voice.driving ? .55 : .42) : .22;
   bot.m.w = lerp(bot.m.w, bot.mt.w, k); bot.m.open = lerp(bot.m.open, bot.mt.open, k); bot.m.smile = lerp(bot.m.smile, bot.mt.smile, k);
   const d = mouthD(bot.m.w, bot.m.open, bot.m.smile);
   E.mouthPath.setAttribute('d', d); E.mouthClipPath.setAttribute('d', d); E.mouthLine.setAttribute('d', d);
@@ -640,39 +671,146 @@ function toast(msg, ms){
 }
 
 /* =====================  SESLİ OKUMA  ===================== */
-const tts = { count:0, guardUntil:0 };
-function speaking(){ return tts.count > 0; }
+const tts = { guardUntil:0 };
+const voice = {
+  ok:true, model:null, variant:0, queue:[], playing:false, active:false, dev:false, src:null, driving:false,
+  analyser:null, td:null, fd:null, cool:0, fails:0, rms:0, lastOn:0
+};
+const TTS_PREF = ['gemini-3.8-flash-tts','gemini-3.8-flash-lite-tts','gemini-3.1-flash-tts-preview','gemini-2.5-flash-preview-tts'];
+function speaking(){ return voice.queue.length > 0 || voice.active; }
+function talkingNow(){ return voice.driving || voice.dev; }
+function cloudVoiceOn(){ return store.get('bip_cloudvoice','1') === '1' && voice.ok && !!mic.ctx && Date.now() >= voice.cool && !!apiKey(); }
+function resetVoice(){ voice.ok = true; voice.model = null; voice.variant = 0; voice.fails = 0; voice.cool = 0; }
+
 function stopSpeaking(){
-  tts.count = 0;
+  voice.queue.forEach(it=>{ it.cancelled = true; });
+  voice.queue = [];
+  try{ if(voice.src) voice.src.stop(); }catch(e){}
   try{ speechSynthesis.cancel(); }catch(e){}
   refreshMood();
 }
-function say(text){
-  if(!('speechSynthesis' in window) || !text) return;
-  const parts = (text.match(/[^.!?…\n]+[.!?…]*/g) || [text]).map(s=>s.trim()).filter(Boolean);
-  parts.forEach(p=>{
-    const u = new SpeechSynthesisUtterance(p);
-    u.lang = 'tr-TR'; u.pitch = CHARS[charName].pitch; u.rate = 1.05;
-    tts.count++;
-    let counted = true;
-    const done = ()=>{
-      if(!counted) return; counted = false;
-      tts.count = Math.max(0, tts.count - 1);
-      if(tts.count === 0) tts.guardUntil = performance.now() + 500;
-      refreshMood();
-    };
-    u.onstart = ()=>{ refreshMood(); };
-    u.onboundary = ev=>{
-      const i = ev.charIndex || 0;
-      let len = ev.charLength;
-      if(!len){ const m = p.slice(i).match(/^\S+/); len = m ? m[0].length : 0; }
-      const w = p.substr(i, len).replace(/[^\p{L}]/gu,'');
-      if(w) mouthWord(w, u.rate);
-    };
-    u.onend = done; u.onerror = done;
-    try{ speechSynthesis.speak(u); }catch(e){ done(); }
+
+function sayDevice(text){
+  return new Promise(resolve=>{
+    if(!('speechSynthesis' in window)){ resolve(); return; }
+    const parts = (text.match(/[^.!?…\n]+[.!?…]*/g) || [text]).map(x=>x.trim()).filter(Boolean);
+    let left = parts.length;
+    if(!left){ resolve(); return; }
+    parts.forEach(p=>{
+      const u = new SpeechSynthesisUtterance(p);
+      u.lang = 'tr-TR'; u.pitch = CHARS[charName].pitch; u.rate = 1.05;
+      let once = false;
+      const done = ()=>{ if(once) return; once = true; if(--left <= 0) resolve(); };
+      u.onboundary = ev=>{
+        const i = ev.charIndex || 0;
+        let len = ev.charLength;
+        if(!len){ const m = p.slice(i).match(/^\S+/); len = m ? m[0].length : 0; }
+        const w = p.substr(i, len).replace(/[^\p{L}]/gu,'');
+        if(w) mouthWord(w, u.rate);
+      };
+      u.onend = done; u.onerror = done;
+      try{ speechSynthesis.speak(u); }catch(e){ done(); }
+    });
   });
+}
+
+async function ttsModelId(){
+  const set = await modelSet();
+  return TTS_PREF.find(x=>set.has(x)) || Array.from(set).find(x=>/tts/i.test(x)) || null;
+}
+async function decodeSpeech(b64){
+  const bin = atob(b64), bytes = new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++) bytes[i] = bin.charCodeAt(i);
+  const wav = bytes[0]===0x52 && bytes[1]===0x49 && bytes[2]===0x46 && bytes[3]===0x46;
+  if(wav) return await mic.ctx.decodeAudioData(bytes.buffer.slice(0));
+  const n = Math.floor(bytes.length/2), buf = mic.ctx.createBuffer(1, n, 24000), ch = buf.getChannelData(0), dv = new DataView(bytes.buffer);
+  for(let i=0;i<n;i++) ch[i] = dv.getInt16(i*2, true) / 32768;
+  return buf;
+}
+async function fetchSpeech(text){
+  if(!voice.model) voice.model = await ttsModelId();
+  if(!voice.model){ voice.ok = false; throw fail('Bu anahtarda ses modeli yok.'); }
+  const ch = CHARS[charName];
+  const variants = [
+    ()=>({contents:[{role:'user', parts:[{text:text, speech_metadata:{style:ch.styleTr}}]}],
+          generationConfig:{responseModalities:['AUDIO'], speechConfig:{voiceConfig:{voice:ch.voice}}}}),
+    ()=>({contents:[{role:'user', parts:[{text:'Say in a ' + ch.styleEn + ' tone, in Turkish: ' + text}]}],
+          generationConfig:{responseModalities:['AUDIO'], speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:ch.voice}}}}})
+  ];
+  let last = null;
+  for(let i = voice.variant; i < variants.length; i++){
+    const res = await http(API + 'models/' + encodeURIComponent(voice.model) + ':generateContent', {
+      method:'POST', headers:{'Content-Type':'application/json','x-goog-api-key':apiKey()}, body:JSON.stringify(variants[i]())
+    }, 30000);
+    if(res.ok){
+      const data = await res.json();
+      const parts = (data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || [];
+      const p = parts.find(x=>x.inlineData || x.inline_data);
+      const d = p && (p.inlineData || p.inline_data);
+      if(!d || !d.data) throw fail('Ses verisi gelmedi.');
+      voice.variant = i;
+      return await decodeSpeech(d.data);
+    }
+    last = await apiError(res);
+    if(last.code !== 400) break;
+  }
+  throw last;
+}
+function onVoiceError(e){
+  const msg = (e && e.message) || 'bilinmeyen hata';
+  if(e && e.code === 429){ voice.cool = Date.now() + 60000; toast('Doğal ses limiti doldu, bir süre telefonun sesiyle devam ediyorum.', 7000); return; }
+  voice.fails++;
+  if(!voice.ok || voice.fails >= 2){ voice.ok = false; toast('Doğal ses kullanılamadı: ' + msg + ' Telefonun sesine döndüm.', 9000); }
+}
+
+function playBuffer(buf){
+  return new Promise(resolve=>{
+    const ctx = mic.ctx;
+    if(!voice.analyser || voice.analyser.context !== ctx){
+      voice.analyser = ctx.createAnalyser(); voice.analyser.fftSize = 1024; voice.analyser.smoothingTimeConstant = .3;
+      voice.td = new Uint8Array(voice.analyser.fftSize); voice.fd = new Uint8Array(voice.analyser.frequencyBinCount);
+      voice.analyser.connect(ctx.destination);
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buf; src.connect(voice.analyser);
+    voice.src = src; voice.driving = true; refreshMood();
+    src.onended = ()=>{ voice.driving = false; if(voice.src === src) voice.src = null; resolve(); };
+    try{ if(ctx.state === 'suspended') ctx.resume(); src.start(); }catch(e){ voice.driving = false; resolve(); }
+  });
+}
+
+async function drain(){
+  if(voice.playing) return;
+  voice.playing = true;
+  try{
+    while(voice.queue.length && voice.queue[0].state !== 'loading'){
+      const it = voice.queue.shift();
+      voice.active = true;
+      if(!it.cancelled){
+        try{
+          if(it.state === 'ready') await playBuffer(it.buf);
+          else { voice.dev = true; refreshMood(); await sayDevice(it.text); }
+        }catch(e){}
+      }
+      voice.dev = false; voice.active = false;
+      if(!speaking()) tts.guardUntil = performance.now() + 500;
+      refreshMood();
+    }
+  }finally{ voice.playing = false; }
+}
+function say(text, opts){
+  if(!text) return;
+  const it = {text:text, state:'loading', buf:null, cancelled:false};
+  voice.queue.push(it);
+  if((opts && opts.device) || !cloudVoiceOn()){ it.state = 'device'; }
+  else{
+    fetchSpeech(text)
+      .then(b=>{ it.buf = b; it.state = 'ready'; voice.fails = 0; })
+      .catch(onVoiceError)
+      .then(()=>{ if(it.state === 'loading') it.state = 'device'; drain(); });
+  }
   refreshMood();
+  drain();
 }
 
 /* =====================  DURUM  ===================== */
@@ -682,8 +820,8 @@ const S = {
 };
 function refreshMood(){
   let m = 'idle';
-  if(speaking()) m = 'talking';
-  else if(S.processing) m = 'thinking';
+  if(talkingNow()) m = 'talking';
+  else if(S.processing || speaking()) m = 'thinking';
   else if(S.hearing && S.started && !S.muted) m = 'hearing';
   if(m !== bot.mood) setMood(m);
 }
@@ -770,7 +908,7 @@ function onAudio(e){
     document.documentElement.style.setProperty('--lvl', '0');
     return;
   }
-  const thr = Math.max(.02, mic.floor*3.2);
+  const thr = Math.max(.012, mic.floor*3.2);
   const isLoud = rms > thr;
   if(!mic.inSpeech) mic.floor = clamp(mic.floor*.97 + rms*.03, .003, .06);
   document.documentElement.style.setProperty('--lvl', clamp(rms/(thr*3), 0, 1).toFixed(2));
@@ -810,10 +948,13 @@ async function handleTurn(turn){
   contents.push({role:'user', parts});
   const r = await generate(contents);
   if(r.mode && r.mode !== S.mode){ setMode(r.mode); if(r.mode==='chat') S.queue.length = 0; }
-  if(r.say){
-    S.hist.push({role:'user', text:r.heard || '(ses)'}, {role:'model', text:r.say});
+  if(r.heard && r.who !== 'noise' && store.get('bip_showheard','1') === '1') toast('Duydum: ' + r.heard, 4500);
+  let out = r.say;
+  if(!out && S.mode === 'chat' && r.who === 'user') out = 'Seni tam anlayamadım, bir daha söyler misin?';
+  if(out){
+    S.hist.push({role:'user', text:r.heard || '(ses)'}, {role:'model', text:out});
     S.hist = S.hist.slice(-12);
-    say(r.say);
+    say(out);
   }
 }
 async function pump(){
@@ -826,7 +967,7 @@ async function pump(){
       catch(e){
         if(e.message){
           toast(e.message, 8000);
-          if(!speaking() && (e.code===429 || e.fatal)) say(e.code===429 ? 'Ücretsiz limit doldu, biraz bekleyelim.' : 'Bir sorun var, ekrandaki yazıya bak.');
+          if(!speaking() && (e.code===429 || e.fatal)) say(e.code===429 ? 'Ücretsiz limit doldu, biraz bekleyelim.' : 'Bir sorun var, ekrandaki yazıya bak.', {device:true});
         }
         if(e.fatal) S.queue.length = 0;
         if(e.fatal && /anahtar/i.test(e.message)) openSettings();
@@ -888,6 +1029,8 @@ $('#swap').addEventListener('click', ()=>{
 function openSettings(){
   $('#key').value = store.get('bip_key','');
   $('#model').value = store.get('bip_model2','');
+  $('#cloudvoice').checked = store.get('bip_cloudvoice','1') === '1';
+  $('#showheard').checked = store.get('bip_showheard','1') === '1';
   $('#testOut').hidden = true;
   $('#settings').hidden = false;
 }
@@ -895,6 +1038,9 @@ function closeSettings(){ $('#settings').hidden = true; }
 function saveSettings(){
   store.set('bip_key', $('#key').value.trim());
   store.set('bip_model2', $('#model').value.trim());
+  store.set('bip_cloudvoice', $('#cloudvoice').checked ? '1' : '0');
+  store.set('bip_showheard', $('#showheard').checked ? '1' : '0');
+  resetVoice(); gem.list = null;
   gem.model = null; gem.bad.clear(); gem.noThink.clear(); gem.noSchema = false; gem.cool = 0;
 }
 $('#gear').addEventListener('click', openSettings);
@@ -905,9 +1051,20 @@ $('#testBtn').addEventListener('click', async ()=>{
   saveSettings();
   const out = $('#testOut'); out.hidden = false; out.textContent = 'Deniyorum…';
   try{
-    const r = await generate([{role:'user', parts:[{text:'Sadece şu JSON\'u döndür: {"heard":"test","say":"Merhaba, ben Bip!","mode":"chat"}'}]}]);
+    const r = await generate([{role:'user', parts:[{text:'Sadece şu JSON\'u döndür: {"heard":"test","who":"user","say":"Merhaba, ben Bip!","mode":"chat"}'}]}]);
     out.textContent = 'Bağlantı tamam. Model: ' + (r.model || '?') + '. Cevap: ' + (r.say || '(boş)');
-  }catch(e){ out.textContent = 'Olmadı: ' + (e.message || 'bilinmeyen hata'); }
+  }catch(e){ out.textContent = 'Olmadı: ' + (e.message || 'bilinmeyen hata'); return; }
+  if(store.get('bip_cloudvoice','1') !== '1'){ out.textContent += ' Doğal ses kapalı.'; return; }
+  try{
+    if(!mic.ctx){
+      const AC = window.AudioContext || window.webkitAudioContext;
+      mic.ctx = new AC();
+    }
+    try{ await mic.ctx.resume(); }catch(e){}
+    const b = await fetchSpeech('Merhaba! Ben Bip. Sesim nasıl?');
+    out.textContent += ' Doğal ses tamam (' + voice.model + ').';
+    await playBuffer(b);
+  }catch(e){ out.textContent += ' Doğal ses olmadı: ' + (e.message || 'bilinmeyen hata'); }
 });
 
 /* =====================  BAŞLANGIÇ  ===================== */
