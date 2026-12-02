@@ -365,12 +365,14 @@ const SYSTEM =
 '3) Kullanıcı TV\'deki ya da duyulan konuşmayı çevirmeni isterse ("TV\'yi çevir", "tercüme et", "ne diyorlar", "haberleri çevir" gibi) mode="translate" yap ve say alanına çok kısa bir onay yaz ("Tamam, çeviriyorum.").\n' +
 '4) translate modunda: Kayıttaki İngilizce konuşmayı sadık ve akıcı bir günlük Türkçeye çevirip say alanına yaz. Yorum, açıklama, "diyor ki" gibi giriş ekleme, sadece çeviri. Kayıttaki konuşma Türkçeyse ve Bip\'in kendi sesine ya da gürültüye benziyorsa say boş olsun.\n' +
 '5) translate modunda kullanıcı "dur", "yeter", "kapat", "sohbete dön", "çeviriyi bırak" derse mode="chat" yap ve kısa onay ver. Kullanıcı "Bip" diye sesleniyorsa ona kısaca cevap ver, modu translate bırak.\n' +
-'6) Emoji, markdown, madde işareti, parantez kullanma. Sayıları ve kısaltmaları sesli okunacak şekilde yaz.';
+'6) Bugünün tarihi, günü ya da saati sorulursa mesajdaki "Şu an" bilgisini kullanarak kesin cevap ver.\n' +
+'7) Emoji, markdown, madde işareti, parantez kullanma. Sayıları ve kısaltmaları sesli okunacak şekilde yaz.';
 
 /* =====================  GEMINI  ===================== */
 const PREFERRED = ['gemini-3.8-flash','gemini-3.6-flash','gemini-3.5-flash-lite','gemini-3.1-flash-lite','gemini-2.5-flash','gemini-2.5-flash-lite'];
 const API = 'https://generativelanguage.googleapis.com/v1beta/';
-const gem = { model:null, list:null, bad:new Set(), noThink:new Set(), noSchema:false, cool:0 };
+const gem = { model:null, list:null, bad:new Set(), badUntil:new Map(), noThink:new Set(), noSchema:false, cool:0 };
+const isBad = m => gem.bad.has(m) || (gem.badUntil.get(m) || 0) > Date.now();
 
 function apiKey(){ return store.get('bip_key','').trim(); }
 function fail(msg, fatal){ const e = new Error(msg); e.fatal = !!fatal; return e; }
@@ -396,9 +398,9 @@ async function modelSet(){
 async function pickModel(){
   const manual = store.get('bip_model2','').trim();
   if(manual) return manual;
-  if(gem.model && !gem.bad.has(gem.model)) return gem.model;
+  if(gem.model && !isBad(gem.model)) return gem.model;
   const ok = await modelSet();
-  const pick = PREFERRED.find(m=>ok.has(m) && !gem.bad.has(m));
+  const pick = PREFERRED.find(m=>ok.has(m) && !isBad(m)) || PREFERRED.find(m=>ok.has(m) && !gem.bad.has(m));
   if(!pick) throw fail('Bu anahtarla kullanabileceğim bir Gemini modeli bulamadım. Ayarlardan model adını yaz.', true);
   gem.model = pick;
   return pick;
@@ -412,6 +414,7 @@ async function apiError(res){
   if(s===400 && /api key|API_KEY/i.test(msg)) return fail('API anahtarı geçersiz görünüyor. Ayarlardan kontrol et.', true);
   if(s===401 || s===403) return Object.assign(fail('Bu anahtarla erişim reddedildi: ' + msg.slice(0,100), true), {code:403});
   if(s===404) return Object.assign(fail('Model bulunamadı.'), {code:404});
+  if(s>=500) return Object.assign(fail('Gemini şu an yoğun (' + s + '). Biraz sonra tekrar dene.'), {code:s});
   return Object.assign(fail('Gemini hatası ' + s + ': ' + msg.slice(0,110)), {code:s, raw:msg});
 }
 
@@ -422,7 +425,7 @@ function thinkingFor(model){
   return null;
 }
 
-async function generate(contents, retry){
+async function generate(contents, retry, tries){
   if(!apiKey()) throw fail('Önce ayarlardan Gemini API anahtarını gir.', true);
   if(Date.now() < gem.cool) throw fail('', false);
   const model = await pickModel();
@@ -444,6 +447,12 @@ async function generate(contents, retry){
       if(err.code===404 || (err.code===403 && !store.get('bip_model2',''))){ gem.bad.add(model); gem.model=null; return generate(contents, true); }
       if(err.code===400 && /think/i.test(raw)){ gem.noThink.add(model); return generate(contents, true); }
       if(err.code===400 && /schema|response_?schema|enum|mime/i.test(raw)){ gem.noSchema = true; return generate(contents, true); }
+    }
+    if(err.code >= 500 && (tries||0) < 3){
+      const t = tries || 0;
+      if(t === 1 && !store.get('bip_model2','')){ gem.badUntil.set(model, Date.now() + 90000); gem.model = null; }
+      await new Promise(r=>setTimeout(r, t === 0 ? 700 : 1200));
+      return generate(contents, retry, t + 1);
     }
     if(err.code===429) gem.cool = Date.now() + 20000;
     throw err;
@@ -758,6 +767,7 @@ async function fetchSpeech(text){
 }
 function onVoiceError(e){
   const msg = (e && e.message) || 'bilinmeyen hata';
+  if(e && e.code >= 500){ voice.cool = Date.now() + 30000; return; }
   if(e && e.code === 429){ voice.cool = Date.now() + 60000; toast('Doğal ses limiti doldu, bir süre telefonun sesiyle devam ediyorum.', 7000); return; }
   voice.fails++;
   if(!voice.ok || voice.fails >= 2){ voice.ok = false; toast('Doğal ses kullanılamadı: ' + msg + ' Telefonun sesine döndüm.', 9000); }
@@ -944,7 +954,8 @@ async function handleTurn(turn){
   const contents = S.hist.map(h=>({role:h.role, parts:[{text:h.text}]}));
   const parts = [{inline_data:{mime_type:'audio/wav', data:turn.audio}}];
   if(turn.image) parts.push({inline_data:{mime_type:'image/jpeg', data:turn.image}});
-  parts.push({text:'Şu anki mod: ' + S.mode + '. Ses kaydı ve kameradan anlık görüntü ekte.'});
+  const nowStr = new Date().toLocaleString('tr-TR', {weekday:'long', day:'numeric', month:'long', year:'numeric', hour:'2-digit', minute:'2-digit'});
+  parts.push({text:'Şu an: ' + nowStr + '. Şu anki mod: ' + S.mode + '. Ses kaydı ve kameradan anlık görüntü ekte.'});
   contents.push({role:'user', parts});
   const r = await generate(contents);
   if(r.mode && r.mode !== S.mode){ setMode(r.mode); if(r.mode==='chat') S.queue.length = 0; }
@@ -1040,7 +1051,7 @@ function saveSettings(){
   store.set('bip_model2', $('#model').value.trim());
   store.set('bip_cloudvoice', $('#cloudvoice').checked ? '1' : '0');
   store.set('bip_showheard', $('#showheard').checked ? '1' : '0');
-  resetVoice(); gem.list = null;
+  resetVoice(); gem.list = null; gem.badUntil.clear();
   gem.model = null; gem.bad.clear(); gem.noThink.clear(); gem.noSchema = false; gem.cool = 0;
 }
 $('#gear').addEventListener('click', openSettings);
